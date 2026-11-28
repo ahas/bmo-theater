@@ -1,44 +1,67 @@
 # The theater tool
 
-The theater keeps videos as titles made of episodes: shows of the libraries on disk, films, and clips filed as
-outputs. Each title, library and playlist stands in a realm: `mine`, the owner's own, or `organization`, the
-organization's. A work is one video, an episode: its title is the shelf it stands on, and it may also stand in
-playlists. Every entry acts for the owner, and a position is always the owner's own.
+The theater keeps videos as titles (`show`, `film`, `clip`) made of episodes. A work is one episode; its title is
+the shelf it is on, and playlists may also hold it. Titles and playlists are in a realm: `mine` (the owner's) or
+`organization`. Every entry acts for the owner. Ids are integers. Each answer has a text summary and the same data
+as JSON.
 
-- **`theater_titles`** finds titles: by `realm`, `kind` (`show`, `film`, `clip`) and `query`, a part of the
-  name. One line each: its id, its name, its kind, its realm and how many episodes it holds.
-- **`theater_show`** with `titleId` answers the title and its episodes in order, each with its id, season and
-  number, name, duration and the owner's progress; with `episodeId`, the episode and its subtitles.
-- **`theater_file`** files a local video: `path` is the file on this host, copied into the theater. Name the
-  title by `titleId`, or by `title`, its exact name in the realm, made as a new clip title where none bears it.
-  With `share`, a share link is opened and its address answered: send a room the link, not the file.
-- **`theater_work_rename`** renames a work: `episodeId` and its new `name`, with an optional `label`. Nothing
-  is filed again, so a revision is corrected where it stands.
-- **`theater_work_move`** moves a work: with `titleId` it stands under another title, the shelf it is on; with
-  `playlistId` it is added to a playlist. Name exactly one of the two. A move deletes nothing: the work, its
-  file, its subtitles, its positions and every playlist it stood in are kept.
-- **`theater_work_delete`** deletes a filed or burned work and its file. A library's work goes with the file it
-  was indexed from and is refused, as the service keeps a library's files in place. Deletion is its own call
-  and never follows a move.
-- **`theater_playlist_remove`** takes a work out of a playlist: `playlistId` and `episodeId`, with `at`, the
-  place from 0, where the playlist holds it more than once. The work and the playlist stand afterwards.
-- **`theater_subtitle_add`** with `episodeId` and `path` (both required) adds a local subtitle file (`srt`, `ass`,
-  `smi` or `vtt`) to an episode; the player shows it as a track.
-- **`theater_playlist_make`** makes a playlist of `episodeIds` in order; **`theater_playlist_add`** adds
-  episodes to one, at `at` or at the end.
-- **`theater_progress`** answers how far the owner has come through a playlist (`playlistId`) or a title
-  (`titleId`): each episode's seconds and whether it is done, and the next to watch.
-- **`theater_burn`** with `episodeId` and `subtitleId` (both required) burns one of the episode's subtitles into
-  its picture, for a room or someone outside where no player draws subtitles. The `subtitleId` is one of the
-  subtitles `theater_show` lists for that `episodeId`. It is answered at once; the burned video is filed later as a clip under the
-  same title.
+## Entries
 
-Examples:
+| Entry | Arguments | Answer |
+|---|---|---|
+| `theater_titles` | `realm` (default: both), `kind`, `query` (part of the name, any case) | `{items, more}`, each title `id`, `name`, `kind`, `realm`, `episodeCount`, `description`, `libraryId` |
+| `theater_show` | `titleId`, or `episodeId` | a title with `episodes` (each `id`, `season`, `number`, `name`, `label`, `durationMs`, `position`, `available`); or an episode with `subtitles` (each `id`, `language`, `label`, `format`, `cueCount`) |
+| `theater_file` | `path` (required), `titleId` or `title`, `realm` (default: `mine`), `name` (default: the file name), `label`, `share` (default: false) | the episode; with `share`, also `share` (its `url`, else `token`) |
+| `theater_work_rename` | `episodeId`, `name` (both required), `label` | the episode |
+| `theater_work_move` | `episodeId` (required), exactly one of `titleId` or `playlistId` | the episode (moved under the title) or the playlist |
+| `theater_work_delete` | `episodeId` (required) | `{id}` |
+| `theater_playlist_remove` | `playlistId`, `episodeId` (both required), `at` (default: the first place holding it) | the playlist |
+| `theater_subtitle_add` | `episodeId`, `path` (both required), `language` (a tag like `en`; default: `und`), `label` | the subtitle |
+| `theater_playlist_make` | `name` (required), `realm` (default: `mine`), `episodeIds` (default: none) | the playlist |
+| `theater_playlist_add` | `playlistId`, `episodeIds` (both required), `at` (place from 0; default: the end) | the playlist |
+| `theater_progress` | `playlistId`, or `titleId` | `items` (each `episodeId`, `durationMs`, `seconds`, `done`), `doneCount`, `next`, `nextSeconds` |
+| `theater_burn` | `episodeId`, `subtitleId` (both required) | the burn: `id`, `episodeId`, `subtitleId`, `state` (`running`), `startedAt` |
 
-- A finished introduction video, sent to the room: `theater_file` with `{"path": "/tmp/intro.mp4", "title":
-  "Introductions", "share": true}`.
-- Where the owner stopped in a show: `theater_titles` with `{"query": "pilot"}`, then `theater_progress` with
-  `{"titleId": 12}`.
-- A revised cut corrected in place: `theater_work_rename` with `{"episodeId": 334, "name": "Introductions",
-  "label": "rev.4"}`, then `theater_playlist_remove` with `{"playlistId": 1, "episodeId": 332}` for the copy
-  it replaced.
+A playlist is `id`, `realm`, `name`, `episodeIds` (in order), `durationMs`.
+
+Notes:
+- `theater_file`: `path` is an absolute file on this host; it is copied in. Name the title by `titleId`, or by
+  `title`, its exact name in the realm; a new name makes a new `clip` title. With `"share": true`, send a room the
+  link, not the file.
+- `theater_work_rename` changes the name in place; nothing is filed again.
+- `theater_work_move` deletes nothing: the file, subtitles, positions and playlists stay. Only filed and burned
+  works move under another title; to remove a work use `theater_work_delete`.
+- `theater_subtitle_add` takes `srt`, `ass`, `smi` or `vtt`.
+- `theater_burn`: take `subtitleId` from the `subtitles` that `theater_show` with the same `episodeId` lists. The
+  answer comes at once; the burned video is filed later as a `clip` under the same title, labelled `burned: ...`.
+
+## Examples
+
+```
+bmo use bmo/theater_titles --json '{"query": "<part of a name>"}'
+bmo use bmo/theater_show --json '{"titleId": <titleId>}'
+bmo use bmo/theater_progress --json '{"titleId": <titleId>}'
+bmo use bmo/theater_file --json '{"path": "/absolute/path/video.mp4", "title": "<title name>", "share": true}'
+bmo use bmo/theater_work_rename --json '{"episodeId": <episodeId>, "name": "<name>", "label": "rev.2"}'
+bmo use bmo/theater_show --json '{"episodeId": <episodeId>}'
+bmo use bmo/theater_burn --json '{"episodeId": <episodeId>, "subtitleId": <subtitleId from that show>}'
+```
+
+## Refusals
+
+An answer with `isError: true` is a refusal; its text says why, a service refusal ending with its code in
+parentheses.
+
+| Refusal | What to do |
+|---|---|
+| `<name> is required`, `titleId or ... names ...`, `exactly one of titleId or playlistId` | Pass the arguments the text names. |
+| `No work ... stands at place ...` / `Playlist ... does not hold work ...` | Show the playlist's `episodeIds` and pass the right `at` or `episodeId`. |
+| `not-a-file` | Pass an absolute path of a file that exists on this host. |
+| `not-a-video` | The file is no video; check the file. |
+| `unknown-format` / `no-cues` | Use an `srt`, `ass`, `smi` or `vtt` file with cues. |
+| `unknown-subtitle` | Take `subtitleId` from `theater_show` with that `episodeId`. |
+| `unknown-episode` / `unknown-title` / `not-found` | Find the right id with `theater_titles` and `theater_show`. |
+| `not-in-realm` | Keep the episode, title and playlist in one realm. |
+| `conflict` | A library's work cannot be moved or deleted; tell the owner. |
+| `forbidden` | The owner's account may not change it; tell the owner. |
+| address or token is set nowhere / could not be reached | The theater is down or not deployed; tell the owner and stop. |

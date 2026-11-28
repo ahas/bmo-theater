@@ -42,7 +42,7 @@ capabilities = ["room.tools"]
 namespace = "bmo"
 name = "theater_file"
 title = "File a video"
-description = "File a local video file in the theater under a title, made where its name is new; optionally answer a share link for a room."
+description = "File a local video file under a title, new or existing, optionally with a share link."
 manual = "manual.md"
 input = "theater_file.json"
 hints = { idempotent = false }
@@ -82,7 +82,7 @@ capabilities = ["room.tools"]
 namespace = "bmo"
 name = "theater_playlist_remove"
 title = "Remove from a playlist"
-description = "Take a work out of a playlist, leaving the work and the playlist standing."
+description = "Take a work out of a playlist, keeping the work and the playlist."
 manual = "manual.md"
 input = "theater_playlist_remove.json"
 hints = { idempotent = false }
