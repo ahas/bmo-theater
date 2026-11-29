@@ -58,21 +58,12 @@ health = "~/.local/share/bmo-theater/deploy/bin/bmo-theater health"
 reach = "bin/bmo-theater console-reach"
 
 # The console bundle the service serves from the release (docs/api.md, 「Console」): its locked packages installed
-# and its folder built inside client/, where the settings' console.folder reads it. A release whose client/ holds no
-# package manifest yet builds nothing, and the service then serves no bundle.
-[[deploy.step]]
+# and its folder built inside client/ on the building machine, then copied into the release, where the settings'
+# console.folder reads it.
+[[build.step]]
 id = "console-bundle"
-phase = "before-flip"
-command = '''
-set -eu
-if [ ! -f client/package.json ]; then
-  echo "client/package.json does not stand; no console bundle is built"
-  exit 0
-fi
-cd client
-bun install --frozen-lockfile
-bun run bundle
-'''
+dir = "client"
+command = "bun install --frozen-lockfile && bun run bundle && release=\"$(git rev-parse --show-toplevel)/../deploy-releases/$(git rev-parse HEAD | cut -c1-12)/client\" && mkdir -p \"$release\" && rm -rf \"$release/dist\" && cp -r dist \"$release/\""
 
 # The database brought to the schema the release carries before it is flipped; the service also does so as it
 # starts.
@@ -133,3 +124,10 @@ brain="$HOME/.local/share/bmo-brain/deploy/bin/bmo-brain"
 [ -x "$brain" ] || exit 0
 "$brain" holder withdraw theater
 '''
+
+# The release a person's machine runs, packed as an artifact (bmo-testbed's docs/artifacts.md): the binaries, the
+# built console, the settings, the placed tool with its manual and schemas, and the brain holder; the tool's sources
+# and tests stay out.
+[artifact]
+keep = ["client/dist", "settings.toml"]
+drop = ["tools/theater/src", "tools/theater/tests"]
