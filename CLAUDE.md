@@ -24,6 +24,6 @@ share links. `docs/design.md` states what it is; `docs/api.md` is the boundary c
   differs by installation is a setting.
 - **Versions:** the set's, read off the git tags when a build is made (bmo-chat's `docs/conventions.md`,
   「Versions」); the manifests' version fields are placeholders that never move; no sibling version pins.
-- Depend only on the base libraries (bmo-chat, bmo-chat-client, bmo-console-face, bmo-ui) and this unit's own
-  crates; other units through their documented APIs. ffmpeg and ffprobe are reached as commands the settings
-  name.
+- Depend only on the base libraries (bmo-app-transport, bmo-chat, bmo-chat-client, bmo-console-face, bmo-ui)
+  and this unit's own crates; other units through their documented APIs, on the road bmo-app-transport gives
+  a unit standing on this machine. ffmpeg and ffprobe are reached as commands the settings name.

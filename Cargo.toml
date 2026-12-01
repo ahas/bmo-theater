@@ -12,6 +12,8 @@ license = "MIT"
 
 [workspace.dependencies]
 axum = { version = "0.8.9", features = ["macros", "multipart", "ws"] }
+# The road between units of one machine: the socket beside a port.
+bmo-app-transport = { path = "../../base/app-sdk/crates/transport" }
 clap = { version = "4.6.7", features = ["derive", "env"] }
 config = { version = "0.15", default-features = false, features = ["toml"] }
 encoding_rs = "0.8.42"
@@ -48,6 +50,8 @@ test = false
 [dependencies]
 # The routes the service answers on, an upload's parts among them.
 axum.workspace = true
+# The road this unit answers on beside its port: its socket, and the address itself.
+bmo-app-transport = { workspace = true, features = ["serve"] }
 # The console face: the manifest, the bundle's files and their guard, by bmo-ui's console plugin contract.
 bmo-console-face = { path = "../../base/chat/console-face" }
 # The binary's command line.

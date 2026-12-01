@@ -17,6 +17,8 @@ path = "src/main.rs"
 test = false
 
 [dependencies]
+# The road a call to the theater service takes within one machine.
+bmo-app-transport.workspace = true
 # The calls to the theater service.
 reqwest.workspace = true
 serde.workspace = true
