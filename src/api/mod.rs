@@ -6,6 +6,7 @@ mod grants;
 mod libraries;
 mod playlists;
 mod shares;
+mod source;
 mod subtitles;
 mod titles;
 mod uploads;
@@ -70,6 +71,9 @@ fn screens() -> Router<Arc<App>> {
       get(libraries::read).patch(libraries::change).delete(libraries::delete),
     )
     .route("/libraries/{libraryId}/scans", get(libraries::scans).post(libraries::scan))
+    .route("/project-source/find", get(source::find))
+    .route("/project-source/resolve", axum::routing::post(source::resolve))
+    .route("/project-source/read", get(source::read))
     .route("/titles", get(titles::list).post(titles::create))
     .route("/titles/{titleId}", get(titles::read).patch(titles::change).delete(titles::delete))
     .route("/titles/{titleId}/poster", get(titles::poster))

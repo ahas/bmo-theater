@@ -15,6 +15,7 @@ mod realms;
 mod repository;
 mod scan;
 mod shares;
+mod source;
 mod subtitles;
 mod watching;
 mod work;

@@ -354,6 +354,20 @@ positions; the service token reads every one. The service keeps the events since
 last 1000, numbered upward from its start's moment in milliseconds times 1000; a resume from before them is
 410 `gone`. A comment line keeps the stream open every fifteen seconds.
 
+## As a project's source
+
+The theater answers bmo-project's source contract (bmo-project's `docs/api.md`, 「The source contract」), so a
+project links a title. The three reads stand under `/project-source`, each taking the service token and the reader's
+account in `Owner-Key`, and each judged as that reader's own console call would be, as a member: the reader's own
+realm's titles and the organization's, and nothing of another account's `mine`. A console call is refused 403. A
+title's reference is its id as text, and its one kind is `title`.
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/project-source/find?kind=&q=&limit=` | The reader's titles whose names hold `q`, in any letter case, the newest made first — `items`, each `ref`, `title` and `summary`; at most 50, 20 where no limit is given |
+| POST | `/project-source/resolve` | For `refs`, each `ref` with `state`: `ok` with `title`, `icon`, `summary`, `changedAt` and `path`, the title's page; or `refused` where the reader reads no title of that id, so another's is not told |
+| GET | `/project-source/read?ref=` | 422 `no-text` for a title the reader reads, which holds videos and no text; 404 `not-found` for one they do not |
+
 ## Console
 
 The theater brings a console screen by bmo-ui's console plugin contract (bmo-ui `docs/console-bundles.md`),
@@ -434,6 +448,7 @@ Beside the common codes of bmo-chat's `docs/conventions.md` (`bad-request`, `una
 | Code | When |
 |---|---|
 | `no-account` | a `mine` list or write, or a position, on a call that names no account |
+| `no-text` | a project source read of a title, which holds videos and no text |
 | `not-a-folder` | a library's path that is not an absolute folder the service reads, or one inside its file root |
 | `not-a-video` | a filed file whose extension is no video's or in which ffprobe finds no video |
 | `not-a-file` | a path given to file or to add that is not an absolute file the service reads |

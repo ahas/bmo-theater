@@ -6,7 +6,7 @@ use axum::response::{IntoResponse, Response};
 use crate::wire::WireError;
 
 /// Every code the service answers, each with its status and what it means.
-pub const CODES: [(&str, u16, &str); 19] = [
+pub const CODES: [(&str, u16, &str); 20] = [
   ("bad-request", 400, "the body or the query is not the shape the route takes"),
   ("unauthorized", 401, "the token is missing or wrong"),
   ("forbidden", 403, "the token is right but the caller may not do this"),
@@ -23,6 +23,7 @@ pub const CODES: [(&str, u16, &str); 19] = [
     422,
     "a mine list or write, or a position, on a call that names no account",
   ),
+  ("no-text", 422, "a project source read of a thing that holds no text"),
   (
     "not-a-folder",
     422,
@@ -98,6 +99,10 @@ impl ApiError {
 
   pub fn gone(error: impl Into<String>) -> Self {
     Self::of("gone", error)
+  }
+
+  pub fn no_text() -> Self {
+    Self::of("no-text", "A title holds videos and no text.")
   }
 
   pub fn no_account() -> Self {
