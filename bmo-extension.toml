@@ -1,0 +1,17 @@
+# What Theater is in the store: a built-in extension this service declares of itself at every deployment
+# (bmo-pocket's docs/catalogue.md, 「Built-in extensions」). A person switches it off rather than uninstalling
+# it, and its contributions name what it contributes rather than files, since nothing of a built-in travels
+# in a bundle.
+
+name = "theater"
+display_name = "Theater"
+publisher = "bmo"
+description = "Keeps a person's video library: titles, playlists, playback progress and subtitles, and plays a video in a room."
+icon_name = "i-material-symbols-movie-outline"
+categories = ["app"]
+repository = "https://github.com/ahas/bmo-theater"
+
+[contributes]
+apps = ["theater"]
+tools = ["theater"]
+memory_packs = ["theater.when"]
