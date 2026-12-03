@@ -425,6 +425,24 @@ Every holder of the tool acts for the owner: the tool names the account `THEATER
 (`THEATER_ADDRESS`, `THEATER_TOKEN`, `THEATER_ACCOUNT`; the same names in the call's environment come first),
 which the deployment writes before the flip with `bmo-theater tool-env` from the settings.
 
+- **A path a filing names is opened beneath the caller's own ground** (bmo-receiver's `docs/room-files.md`,
+  「Tools that take a path」, and the base library's one opening). The account the call's caller acts for is the
+  record's `ownerAccount`, and the receiver answers which folders are that account's own: its isolation home,
+  the work folder of each agent it owns, and the kept files, the pictures and the outbox of every room it stands
+  in. The file is opened beneath one of them, so nothing outward is followed and a link laid inside a folder
+  leads nowhere out, and what the entry hands the service is the place that opened file stands at. A path beyond
+  the ground is refused `path-outside: the path is not one of the caller's own`, which says nothing of whether
+  the file stands, and nothing is asked of the service for it.
+- **Three hands keep the machine whole**, and their paths go to the service as they were named, as they always
+  did: a record naming no account (a person's own step on their own machine), a run carrying the job runner's
+  `BMO_TASK_LOCKED`, and an account the receiver answers as the platform administrator's. A registered library
+  folder is the service's own reading of a folder the settings name, and stands outside this rule. Where no unit
+  can answer which folders are the account's own, the call is refused `ground-unknown` and nothing is filed.
+- **The receiver is read from the call's own record first**, then the environment the host handed, then
+  `env/receiver.env` under the data root (`RECEIVER_ADDRESS`, `RECEIVER_TOKEN`) — the order the data root itself
+  is read in — and it is asked once, for the turn's supervisor, by a call that names a path. A call that names
+  none reaches no receiver at all.
+
 ## Calls the theater makes
 
 The theater calls no other unit. It runs two commands, each named by the settings (`[media] ffprobe` and

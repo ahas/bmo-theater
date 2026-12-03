@@ -9,6 +9,8 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+pub mod ground;
+
 /// The protocol version every manifest and every handed object names.
 pub const PROTOCOL: u32 = 1;
 
@@ -39,6 +41,10 @@ pub const ENV_FILE: &str = "env/theater.env";
 pub struct Session {
   #[serde(default)]
   pub variables: BTreeMap<String, String>,
+  /// The account the caller of this call acts as, which decides how far a path it names is opened; none where
+  /// the record names none, which is the deployment's own hand (`ground`).
+  #[serde(default)]
+  pub owner_account: Option<String>,
 }
 
 /// One call handed by the host.
@@ -115,7 +121,7 @@ pub fn data_root(session: &Session) -> PathBuf {
     .unwrap_or_else(|| PathBuf::from("/nonexistent"))
 }
 
-fn env_file(path: &Path) -> BTreeMap<String, String> {
+pub(crate) fn env_file(path: &Path) -> BTreeMap<String, String> {
   std::fs::read_to_string(path)
     .map(|text| {
       text
@@ -352,9 +358,12 @@ async fn answered(handed: &Handed, service: &Service) -> Result<Answer, String> 
     }
     "theater_file" => {
       let path = text(arguments, "path").ok_or("path is the local video file")?;
+      // The video is opened beneath the caller's own ground before anything is asked of the service, so a path
+      // beyond it neither makes a title nor reaches the service (`ground`).
+      let video = ground::Ground::of(&handed.session).await?.handed(path)?;
       let title = title_for(service, arguments).await?;
       let id = title["id"].as_i64().ok_or("the title has no id")?;
-      let mut body = json!({ "path": path });
+      let mut body = json!({ "path": video });
       for field in ["name", "label"] {
         if let Some(value) = text(arguments, field) {
           body[field] = json!(value);
@@ -454,7 +463,10 @@ async fn answered(handed: &Handed, service: &Service) -> Result<Answer, String> 
     "theater_subtitle_add" => {
       let id = needed(arguments, "episodeId")?;
       let path = text(arguments, "path").ok_or("path is the local subtitle file")?;
-      let mut body = json!({ "path": path });
+      // The subtitle file is opened beneath the caller's own ground before anything is asked of the service
+      // (`ground`).
+      let subtitle = ground::Ground::of(&handed.session).await?.handed(path)?;
+      let mut body = json!({ "path": subtitle });
       for field in ["language", "label"] {
         if let Some(value) = text(arguments, field) {
           body[field] = json!(value);

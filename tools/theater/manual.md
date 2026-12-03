@@ -28,6 +28,10 @@ Notes:
 - `theater_file`: `path` is an absolute file on this host; it is copied in. Name the title by `titleId`, or by
   `title`, its exact name in the realm; a new name makes a new `clip` title. With `"share": true`, send a room the
   link, not the file.
+- A filed video or subtitle is read from a folder that is yours: your home, your own work folder, or a room you
+  stand in. Name a file anywhere else and the call is refused `path-outside`, which says nothing about the file
+  itself; `ground-unknown` means no unit could answer which folders are yours, so nothing was filed. Where you
+  keep the machine whole, any absolute path on this host is read, as before.
 - `theater_work_rename` changes the name in place; nothing is filed again.
 - `theater_work_move` deletes nothing: the file, subtitles, positions and playlists stay. Only filed and burned
   works move under another title; to remove a work use `theater_work_delete`.
@@ -57,6 +61,8 @@ parentheses.
 | `<name> is required`, `titleId or ... names ...`, `exactly one of titleId or playlistId` | Pass the arguments the text names. |
 | `No work ... stands at place ...` / `Playlist ... does not hold work ...` | Show the playlist's `episodeIds` and pass the right `at` or `episodeId`. |
 | `not-a-file` | Pass an absolute path of a file that exists on this host. |
+| `path-outside: the path is not one of the caller's own` | The file stands outside the folders that are yours; move it into your own folder, or have its owner file it. |
+| `ground-unknown: ...` | No unit answered which folders are yours; name the receiver in the call's environment or under the data root, or file the words yourself. |
 | `not-a-video` | The file is no video; check the file. |
 | `unknown-format` / `no-cues` | Use an `srt`, `ass`, `smi` or `vtt` file with cues. |
 | `unknown-subtitle` | Take `subtitleId` from `theater_show` with that `episodeId`. |

@@ -7086,7 +7086,7 @@
             "type": "string"
           },
           "path": {
-            "description": "The absolute path of the local video file to file; it is copied into the theater.",
+            "description": "The absolute path of the local video file to file; it is copied into the theater. Where the call acts for an account that is not the platform administrator's, the file stands in a folder of that account's own: its home, its work folder, or a room it stands in.",
             "type": "string"
           },
           "realm": {
@@ -7270,7 +7270,7 @@
             "type": "string"
           },
           "path": {
-            "description": "The absolute path of the local subtitle file: srt, ass, smi or vtt.",
+            "description": "The absolute path of the local subtitle file: srt, ass, smi or vtt. Where the call acts for an account that is not the platform administrator's, the file stands in a folder of that account's own: its home, its work folder, or a room it stands in.",
             "type": "string"
           }
         },
