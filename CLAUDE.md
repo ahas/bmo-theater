@@ -18,8 +18,11 @@ share links. `docs/design.md` states what it is; `docs/api.md` is the boundary c
   `cargo check` on the crates a change marks, and its Cargo workspace check, `cargo fmt --check` and
   `cargo clippy --all-targets` with every warning an error; `cargo test` through the testbed; the client's
   `bun run check`.
-- **English only** in code, documents, tests and commits; Korean, Japanese and Chinese in the bundle's
-  `ko`, `ja` and `zh-CN` words alone.
+- **English only** in code, documents, tests and commits; a person's Korean, Japanese and Chinese words
+  stand in the bundle's `ko`, `ja` and `zh-CN` words alone. Code that cannot do without such a letter names
+  it by its escape, and `language-ledger.json` holds each such file to its counted line: today
+  `tests/subtitles.rs`, which reads a subtitle back in the encoding its bytes carry. A file the ledger does
+  not name is allowed none, and the ledger is only ever lowered (the testbed's `docs/checks.md`, `language`).
 - **No personal data, no names of agents, owners or hosts** in code, documents or commits; a path that
   differs by installation is a setting.
 - **Versions:** the set's, read off the git tags when a build is made (bmo-chat's `docs/conventions.md`,
