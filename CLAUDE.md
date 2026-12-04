@@ -7,7 +7,8 @@ share links. `docs/design.md` states what it is; `docs/api.md` is the boundary c
 
 ## Rules
 
-- **`docs/` is canonical.** A change that would make a document wrong repairs the document first.
+- **A document is optional.** Where one is written, it states concise structural facts and goals only, as
+  "feature A works through B"; an existing one that says far more may be cut down to that.
 - **A library file is never moved, copied or rewritten.** A registered folder is read; only what this unit
   derives (posters, converted subtitles, burned outputs) and what is filed as an output lives under its own
   file root.
