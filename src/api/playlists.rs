@@ -12,6 +12,7 @@ use crate::app::App;
 use crate::caller::{Caller, Standing, caller};
 use crate::error::ApiError;
 use crate::progress::progress as progress_of;
+use crate::relations;
 use crate::store::{self, playlist_from, write_items};
 use crate::wire::{
   Deleted, NewPlaylist, Page, Playlist, PlaylistChange, PlaylistItems, Progress, Realm, RealmQuery, now_ms,
@@ -25,32 +26,45 @@ pub async fn list(
   let given = query(given)?;
   let caller = caller(&app.settings, &headers)?;
   let (after, limit) = bounds(given.after, given.limit)?;
-  let mut select = QueryBuilder::<Postgres>::new("SELECT p.* FROM playlists p WHERE ");
-  caller.push_visible(&mut select, "p", given.realm)?;
-  select
-    .push(" AND p.id > ")
-    .push_bind(after)
-    .push(" ORDER BY p.id LIMIT ")
-    .push_bind(limit + 1);
-  let rows = select.build().fetch_all(&app.pool).await?;
+  // Bounded by the query, then checked against the account service's relations, reading on until the page is
+  // whole or the rows end.
   let mut items = Vec::new();
-  for row in &rows {
-    items.push(playlist_from(&app.pool, row).await?.0);
+  let mut cursor = after;
+  loop {
+    let mut select = QueryBuilder::<Postgres>::new("SELECT p.* FROM playlists p WHERE ");
+    caller.push_listed(&mut select, "p", given.realm)?;
+    select
+      .push(" AND p.id > ")
+      .push_bind(cursor)
+      .push(" ORDER BY p.id LIMIT ")
+      .push_bind(limit + 1);
+    let rows = select.build().fetch_all(&app.pool).await?;
+    let mut read = Vec::new();
+    for row in &rows {
+      read.push(playlist_from(&app.pool, row).await?);
+    }
+    let ended = read.len() as i64 <= limit;
+    cursor = read.last().map_or(cursor, |(playlist, _)| playlist.id);
+    items.extend(app.visible(&caller, read).await?);
+    if ended || items.len() as i64 > limit {
+      break;
+    }
   }
   Ok(Json(paged(items, limit)))
 }
 
-/// The episodes named checked for a playlist standing so: each one the caller reads, and one every reader of the
-/// playlist reads.
+/// The episodes named checked for a playlist standing so: each one the caller reads, as the account service
+/// answers, and one of the playlist's own realm or the organisation's, so a playlist never mixes two people's
+/// `mine`.
 async fn checked(app: &App, caller: &Caller, standing: &Standing, ids: &[i64]) -> Answer<()> {
   let found = store::episodes_named(&app.pool, ids, None).await?;
+  let read = app
+    .visible(caller, found.into_iter().map(|stored| (stored.clone(), stored.standing)).collect())
+    .await?;
   for id in ids {
-    let Some(stored) = found.iter().find(|stored| stored.episode.id == *id) else {
+    let Some(stored) = read.iter().find(|stored| stored.episode.id == *id) else {
       return Err(ApiError::of("unknown-episode", format!("No episode {id} stands.")));
     };
-    if !caller.reads(&stored.standing) {
-      return Err(ApiError::of("unknown-episode", format!("No episode {id} stands.")));
-    }
     let shared = match standing.realm {
       Realm::Organization => stored.standing.realm == Realm::Organization,
       Realm::Mine => {
@@ -69,7 +83,7 @@ async fn checked(app: &App, caller: &Caller, standing: &Standing, ids: &[i64]) -
 
 async fn readable(app: &App, caller: &Caller, id: &str) -> Answer<(Playlist, Standing)> {
   let id = id_of(id, "playlist")?;
-  caller.read(store::playlist(&app.pool, id).await?, "playlist")
+  app.read(caller, store::playlist(&app.pool, id).await?, "playlist").await
 }
 
 async fn changed(app: &App, id: i64, kind: &str) -> Answer<Playlist> {
@@ -86,7 +100,8 @@ pub async fn create(State(app): Shared, headers: HeaderMap, bytes: Bytes) -> Ans
   let standing = Standing {
     realm: new.realm,
     owner: caller.owner_in(new.realm)?,
-    creator: caller.creator(),
+    creator: caller.creator()?,
+    object: String::new(),
   };
   let name = one_line(&new.name, "name")?;
   let episodes = new.episode_ids.unwrap_or_default();
@@ -107,6 +122,14 @@ pub async fn create(State(app): Shared, headers: HeaderMap, bytes: Bytes) -> Ans
   let id: i64 = row.try_get("id")?;
   write_items(&mut transaction, id, &episodes).await?;
   transaction.commit().await?;
+  let owned = Standing {
+    object: relations::object("playlist", id),
+    ..standing
+  };
+  if let Err(why) = app.own(&owned).await {
+    sqlx::query("DELETE FROM playlists WHERE id = $1").bind(id).execute(&app.pool).await?;
+    return Err(why);
+  }
   Ok(created(changed(&app, id, "playlist.created").await?))
 }
 
@@ -127,7 +150,7 @@ pub async fn change(
 ) -> Answer<Json<Playlist>> {
   let caller = caller(&app.settings, &headers)?;
   let (playlist, standing) = readable(&app, &caller, &id).await?;
-  caller.may_change(&standing, "playlist")?;
+  app.may_change(&caller, &standing, "playlist").await?;
   let change: PlaylistChange = body(&bytes)?;
   let name = match &change.name {
     Some(name) => one_line(name, "name")?,
@@ -153,7 +176,7 @@ pub async fn change(
 pub async fn delete(State(app): Shared, headers: HeaderMap, Path(id): Path<String>) -> Answer<Response> {
   let caller = caller(&app.settings, &headers)?;
   let (playlist, standing) = readable(&app, &caller, &id).await?;
-  caller.may_change(&standing, "playlist")?;
+  app.may_change(&caller, &standing, "playlist").await?;
   sqlx::query("DELETE FROM playlists WHERE id = $1")
     .bind(playlist.id)
     .execute(&app.pool)
@@ -170,7 +193,7 @@ pub async fn add(
 ) -> Answer<Response> {
   let caller = caller(&app.settings, &headers)?;
   let (playlist, standing) = readable(&app, &caller, &id).await?;
-  caller.may_change(&standing, "playlist")?;
+  app.may_change(&caller, &standing, "playlist").await?;
   let items: PlaylistItems = body(&bytes)?;
   if items.episode_ids.is_empty() {
     return Err(ApiError::bad_request("episodeIds names no episode."));

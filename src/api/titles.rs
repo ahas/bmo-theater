@@ -31,32 +31,45 @@ pub async fn list(
     (TitleOrder::Watched, None) => TitleOrder::Added,
     (order, _) => order,
   };
-  let mut select = QueryBuilder::<Postgres>::new(match order {
-    TitleOrder::Id => format!("{TITLE} AND "),
-    _ => format!("WITH listed AS ({TITLE} AND "),
-  });
-  caller.push_visible(&mut select, "t", given.realm)?;
-  if let Some(kind) = given.kind {
-    select.push(" AND t.kind = ").push_bind(kind.word());
+  // The rows are bounded by the query, then each is checked against the account service's relations; a page
+  // the relations thin reads on past the last row read until it is whole or the rows end.
+  let mut items = Vec::new();
+  let mut cursor = given.after;
+  loop {
+    let mut select = QueryBuilder::<Postgres>::new(match order {
+      TitleOrder::Id => format!("{TITLE} AND "),
+      _ => format!("WITH listed AS ({TITLE} AND "),
+    });
+    caller.push_listed(&mut select, "t", given.realm)?;
+    if let Some(kind) = given.kind {
+      select.push(" AND t.kind = ").push_bind(kind.word());
+    }
+    if let Some(library) = given.library_id {
+      select.push(" AND t.library_id = ").push_bind(library);
+    }
+    if let Some(part) = given.q.as_deref().map(str::trim).filter(|part| !part.is_empty()) {
+      let escaped = part.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_");
+      select.push(" AND t.name ILIKE ").push_bind(format!("%{escaped}%"));
+    }
+    if order == TitleOrder::Id {
+      select
+        .push(" AND t.id > ")
+        .push_bind(cursor.unwrap_or(after))
+        .push(" ORDER BY t.id LIMIT ")
+        .push_bind(limit + 1);
+    } else {
+      ordered(&mut select, order, caller.account.as_deref(), cursor, limit);
+    }
+    let rows = select.build().fetch_all(&app.pool).await?;
+    let read = rows.iter().map(title_of).collect::<Result<Vec<_>, _>>()?;
+    let ended = read.len() as i64 <= limit;
+    cursor = read.last().map(|(title, _)| title.id);
+    items.extend(app.visible(&caller, read).await?);
+    if ended || items.len() as i64 > limit {
+      break;
+    }
   }
-  if let Some(library) = given.library_id {
-    select.push(" AND t.library_id = ").push_bind(library);
-  }
-  if let Some(part) = given.q.as_deref().map(str::trim).filter(|part| !part.is_empty()) {
-    let escaped = part.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_");
-    select.push(" AND t.name ILIKE ").push_bind(format!("%{escaped}%"));
-  }
-  if order == TitleOrder::Id {
-    select
-      .push(" AND t.id > ")
-      .push_bind(after)
-      .push(" ORDER BY t.id LIMIT ")
-      .push_bind(limit + 1);
-  } else {
-    ordered(&mut select, order, caller.account.as_deref(), given.after, limit);
-  }
-  let rows = select.build().fetch_all(&app.pool).await?;
-  let items = rows.iter().map(|row| title_of(row).map(|(title, _)| title)).collect::<Result<_, _>>()?;
+  items.truncate(limit as usize + 1);
   Ok(Json(paged(items, limit)))
 }
 
@@ -121,7 +134,7 @@ fn ordered(
 /// A title the caller reads, with where it stands.
 pub async fn readable(app: &App, caller: &Caller, id: &str) -> Answer<(Title, Standing)> {
   let id = id_of(id, "title")?;
-  caller.read(store::title(&app.pool, id).await?, "title")
+  app.read(caller, store::title(&app.pool, id).await?, "title").await
 }
 
 /// A title made: its row, and its event.
@@ -136,7 +149,7 @@ pub async fn make(app: &App, caller: &Caller, new: NewTitle) -> Answer<Title> {
   )
   .bind(new.realm.word())
   .bind(owner)
-  .bind(caller.creator())
+  .bind(caller.creator()?)
   .bind(name)
   .bind(new.kind.unwrap_or(TitleKind::Clip).word())
   .bind(new.description.unwrap_or_default().trim())
@@ -148,6 +161,10 @@ pub async fn make(app: &App, caller: &Caller, new: NewTitle) -> Answer<Title> {
   let (title, standing) = store::title(&app.pool, id)
     .await?
     .ok_or_else(|| ApiError::failed("the title was not kept"))?;
+  if let Err(why) = app.own(&standing).await {
+    sqlx::query("DELETE FROM titles WHERE id = $1").bind(id).execute(&app.pool).await?;
+    return Err(why);
+  }
   app.publish("title.created", &title, &standing);
   Ok(title)
 }
@@ -171,7 +188,7 @@ pub async fn change(
 ) -> Answer<Json<Title>> {
   let caller = caller(&app.settings, &headers)?;
   let (title, standing) = readable(&app, &caller, &id).await?;
-  caller.may_change(&standing, "title")?;
+  app.may_change(&caller, &standing, "title").await?;
   let change: TitleChange = body(&bytes)?;
   let name = match &change.name {
     Some(name) => one_line(name, "name")?,
@@ -200,7 +217,7 @@ pub async fn change(
 pub async fn delete(State(app): Shared, headers: HeaderMap, Path(id): Path<String>) -> Answer<Response> {
   let caller = caller(&app.settings, &headers)?;
   let (title, standing) = readable(&app, &caller, &id).await?;
-  caller.may_change(&standing, "title")?;
+  app.may_change(&caller, &standing, "title").await?;
   let derived = sqlx::query(
     "SELECT e.id AS episode, e.library_id IS NULL AS filed, s.id AS subtitle FROM episodes e \
      LEFT JOIN subtitles s ON s.episode_id = e.id WHERE e.title_id = $1",

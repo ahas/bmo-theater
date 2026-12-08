@@ -1,12 +1,12 @@
-//! Who calls (`docs/api.md`, 「Callers」, 「Realms」): the service token, or the console with a reader's key, and
-//! what each may read and change of a member standing in a realm. What a member stands in is the theater's own
-//! record of it — its realm, its owner and its creator; the one standing read from outside is a platform
-//! administrator's, and the account service's relation store answers it (`crate::relations`).
+//! Who calls (`docs/api.md`, 「Callers」, 「Realms」): the service token or the console, and the account the call
+//! acts for. What a caller may read and change is never judged here: the account service's relations answer it
+//! (`crate::app`, `crate::relations`).
 
 use axum::http::{HeaderMap, header};
 use sqlx::{Postgres, QueryBuilder};
 
 use crate::error::ApiError;
+use crate::relations;
 use crate::settings::Settings;
 use crate::wire::Realm;
 
@@ -22,12 +22,25 @@ pub struct Caller {
   pub account: Option<String>,
 }
 
-/// Where a member stands: its realm, the account owning it in `mine` (empty in `organization`), and who made it.
+/// Where a member stands: its realm, the account owning it in `mine` (empty in `organization`), who made it, and
+/// the object it is in the account service's relations, which alone answer who reads and changes it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Standing {
   pub realm: Realm,
   pub owner: String,
   pub creator: String,
+  pub object: String,
+}
+
+impl Standing {
+  /// The account the member belongs to: its owner in `mine`, its creator in `organization`; empty where no
+  /// trace of one stands.
+  pub fn holder(&self) -> &str {
+    match self.realm {
+      Realm::Mine => &self.owner,
+      Realm::Organization => &self.creator,
+    }
+  }
 }
 
 fn bearer(headers: &HeaderMap) -> Option<&str> {
@@ -85,9 +98,16 @@ impl Caller {
     self.account.as_deref().ok_or_else(ApiError::no_account)
   }
 
-  /// What a member it makes records as its creator.
-  pub fn creator(&self) -> String {
-    self.account.clone().unwrap_or_default()
+  /// The subject the call stands as in the account service's relations, or `no-account`: a call that names no
+  /// account holds no relation, the service's own credential among them.
+  pub fn subject(&self) -> Result<String, ApiError> {
+    relations::user(self.account()?)
+      .ok_or_else(|| ApiError::forbidden("The Owner-Key names no account of the deployment."))
+  }
+
+  /// What a member it makes records as its creator: the account it acts for, or `no-account`.
+  pub fn creator(&self) -> Result<String, ApiError> {
+    self.account().map(str::to_owned)
   }
 
   /// The owner a member it makes in `realm` takes: its account in `mine`, none in `organization`.
@@ -98,66 +118,31 @@ impl Caller {
     }
   }
 
-  /// Whether it reads a member standing so: the service reads every one.
-  pub fn reads(&self, standing: &Standing) -> bool {
-    self.service
-      || standing.realm == Realm::Organization
-      || self.account.as_deref() == Some(&standing.owner)
-  }
-
-  /// The member read, or `not-found` as if it did not stand.
-  pub fn read<T>(&self, found: Option<(T, Standing)>, what: &str) -> Result<(T, Standing), ApiError> {
-    match found {
-      Some((member, standing)) if self.reads(&standing) => Ok((member, standing)),
-      _ => Err(ApiError::not_found(format!("No {what} stands there."))),
-    }
-  }
-
-  /// Whether it changes a member standing so: in `mine` its owner, in `organization` its creator, and the
-  /// service's own credential every one.
-  pub fn changes(&self, standing: &Standing) -> bool {
-    self.reads(standing)
-      && match standing.realm {
-        Realm::Mine => true,
-        Realm::Organization => self.service || self.account.as_deref() == Some(&standing.creator),
-      }
-  }
-
-  /// `forbidden` where it may not change a member standing so.
-  pub fn may_change(&self, standing: &Standing, what: &str) -> Result<(), ApiError> {
-    if self.changes(standing) {
-      Ok(())
-    } else {
-      Err(ApiError::forbidden(format!(
-        "Only its owner or creator changes this {what}."
-      )))
-    }
-  }
-
-  /// The condition a list's rows meet, written after `WHERE` into a query: the realm asked for, where it is
-  /// given, and the realms the caller reads. A `mine` list naming no account is `no-account`.
-  pub fn push_visible(
+  /// The rows a list holds before the relations answer for each: the realm asked for, where it is given, and
+  /// otherwise the organisation's with the caller's own `mine`. This only bounds the list; every row on it is
+  /// still checked against the account service's relations. A list naming no account is `no-account`.
+  pub fn push_listed(
     &self,
     query: &mut QueryBuilder<'_, Postgres>,
     alias: &str,
     realm: Option<Realm>,
   ) -> Result<(), ApiError> {
-    match (realm, &self.account) {
-      (Some(Realm::Mine), None) => return Err(ApiError::no_account()),
-      (Some(Realm::Mine), Some(account)) => {
+    let account = self.account()?.to_owned();
+    match realm {
+      Some(Realm::Mine) => {
         query
           .push(format!("{alias}.realm = 'mine' AND {alias}.owner = "))
-          .push_bind(account.clone());
+          .push_bind(account);
       }
-      (Some(Realm::Organization), _) | (None, None) => {
+      Some(Realm::Organization) => {
         query.push(format!("{alias}.realm = 'organization'"));
       }
-      (None, Some(account)) => {
+      None => {
         query
           .push(format!(
             "({alias}.realm = 'organization' OR ({alias}.realm = 'mine' AND {alias}.owner = "
           ))
-          .push_bind(account.clone())
+          .push_bind(account)
           .push("))");
       }
     }

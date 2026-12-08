@@ -18,7 +18,7 @@ use crate::error::ApiError;
 use crate::store::{self, Stored, share_of};
 use crate::wire::{
   Episode, HeadQuery, NewShare, Page, Playlist, Share, ShareDeleted, ShareHead, SharesQuery, Subtitle,
-  TitleKind, now_ms,
+  Realm, TitleKind, now_ms,
 };
 
 /// How many letters and digits a token holds.
@@ -26,6 +26,13 @@ const TOKEN_LENGTH: usize = 32;
 
 fn fresh_token() -> String {
   rand::rng().sample_iter(&Alphanumeric).take(TOKEN_LENGTH).map(char::from).collect()
+}
+
+/// The object a link stands as in the account service's relations: its token's bytes in lowercase hex, as an
+/// object's id takes no capital.
+pub fn share_object(token: &str) -> String {
+  let hex: String = token.bytes().map(|byte| format!("{byte:02x}")).collect();
+  format!("theater/share:{hex}")
 }
 
 /// Where the member a link opens stands, where it still stands.
@@ -51,7 +58,7 @@ async fn end(app: &App, share: &Share) -> Answer<()> {
   };
   match standing {
     Some(standing) => app.publish("share.deleted", told, &standing),
-    None => app.events.publish("share.deleted", told, None),
+    None => app.events.publish("share.deleted", told, None, Some(share_object(&share.token))),
   }
   Ok(())
 }
@@ -115,17 +122,18 @@ pub async fn list(
   .bind(given.playlist_id)
   .fetch_all(&app.pool)
   .await?;
-  let mut items = Vec::new();
+  let mut listed = Vec::new();
   for row in &rows {
     let share = share_of(row, &app.settings.share.address)?;
     if share.expires_at.is_some_and(|expires| expires <= now_ms()) {
       end(&app, &share).await?;
       continue;
     }
-    if member_standing(&app, &share).await?.is_some_and(|standing| caller.reads(&standing)) {
-      items.push(share);
+    if let Some(standing) = member_standing(&app, &share).await? {
+      listed.push((share, standing));
     }
   }
+  let items = app.visible(&caller, listed).await?;
   Ok(Json(Page { items, more: false }))
 }
 
@@ -133,7 +141,7 @@ pub async fn list(
 async fn named(app: &App, caller: &Caller, new: &NewShare) -> Answer<Standing> {
   match (new.episode_id, new.playlist_id) {
     (Some(episode), None) => Ok(episodes::readable(app, caller, &episode.to_string()).await?.standing),
-    (None, Some(playlist)) => Ok(caller.read(store::playlist(&app.pool, playlist).await?, "playlist")?.1),
+    (None, Some(playlist)) => Ok(app.read(caller, store::playlist(&app.pool, playlist).await?, "playlist").await?.1),
     _ => Err(ApiError::bad_request("A link names an episodeId or a playlistId, one of the two.")),
   }
 }
@@ -165,7 +173,7 @@ pub async fn create(State(app): Shared, headers: HeaderMap, bytes: Bytes) -> Ans
   .bind(&token)
   .bind(new.episode_id)
   .bind(new.playlist_id)
-  .bind(caller.creator())
+  .bind(caller.creator()?)
   .bind(now_ms())
   .bind(new.expires_at)
   .execute(&app.pool)
@@ -173,6 +181,17 @@ pub async fn create(State(app): Shared, headers: HeaderMap, bytes: Bytes) -> Ans
   let share = store::share(&app.pool, &token, &app.settings.share.address)
     .await?
     .ok_or_else(|| ApiError::failed("the link was not kept"))?;
+  // The one who makes a link owns it, beside the editors of what it opens.
+  let own = Standing {
+    realm: Realm::Mine,
+    owner: share.creator.clone(),
+    creator: share.creator.clone(),
+    object: share_object(&token),
+  };
+  if let Err(why) = app.own(&own).await {
+    sqlx::query("DELETE FROM shares WHERE token = $1").bind(&token).execute(&app.pool).await?;
+    return Err(why);
+  }
   app.publish("share.created", &share, &standing);
   Ok(created(share))
 }
@@ -190,15 +209,13 @@ pub async fn delete(State(app): Shared, headers: HeaderMap, Path(token): Path<St
   let share = store::share(&app.pool, &token, &app.settings.share.address)
     .await?
     .ok_or_else(|| ApiError::not_found("No share link stands at that token."))?;
-  let standing = member_standing(&app, &share)
-    .await?
-    .filter(|standing| caller.reads(standing))
-    .ok_or_else(|| ApiError::not_found("No share link stands at that token."))?;
-  let own = Standing {
-    creator: share.creator.clone(),
-    ..standing
-  };
-  caller.may_change(&own, "share link")?;
+  let unseen = || ApiError::not_found("No share link stands at that token.");
+  let standing = member_standing(&app, &share).await?.ok_or_else(unseen)?;
+  if !app.reads(&caller, &standing).await? {
+    return Err(unseen());
+  }
+  let own = share_object(&share.token);
+  app.may_change_any(&caller, &[&own, &standing.object], "share link").await?;
   end(&app, &share).await?;
   Ok(no_content())
 }

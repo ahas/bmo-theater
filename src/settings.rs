@@ -28,7 +28,7 @@ pub struct Settings {
   pub files: Files,
   pub media: Media,
   pub share: Share,
-  pub tool: Tool,
+  pub agency: Agency,
 }
 
 /// The HTTP server.
@@ -76,11 +76,13 @@ pub struct Share {
   pub address: String,
 }
 
-/// What the tool is handed.
+/// The agency, asked for a person's own ground.
 #[derive(Clone, Debug, Deserialize)]
-pub struct Tool {
-  /// The account the tool acts for.
-  pub account: String,
+pub struct Agency {
+  /// Its control address.
+  pub address: String,
+  /// Its control token.
+  pub token: String,
 }
 
 impl Settings {

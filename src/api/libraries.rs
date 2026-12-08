@@ -10,7 +10,7 @@ use axum::response::{IntoResponse, Json, Response};
 use sqlx::{Postgres, QueryBuilder, Row};
 
 use super::{Answer, Shared, body, bounds, created, id_of, no_content, one_line, paged, query};
-use crate::app::{remove_file, remove_folder};
+use crate::app::{App, remove_file, remove_folder};
 use crate::caller::caller;
 use crate::error::ApiError;
 use crate::scan::{self, root_name, walk};
@@ -25,23 +25,33 @@ pub async fn list(
   let given = query(given)?;
   let caller = caller(&app.settings, &headers)?;
   let (after, limit) = bounds(given.after, given.limit)?;
-  let mut select = QueryBuilder::<Postgres>::new(format!("{LIBRARY} WHERE "));
-  caller.push_visible(&mut select, "l", given.realm)?;
-  select
-    .push(" AND l.id > ")
-    .push_bind(after)
-    .push(" ORDER BY l.id LIMIT ")
-    .push_bind(limit + 1);
-  let rows = select.build().fetch_all(&app.pool).await?;
-  let items = rows
-    .iter()
-    .map(|row| library_of(row).map(|(library, _)| library))
-    .collect::<Result<_, _>>()?;
+  // Bounded by the query, then checked against the account service's relations, reading on until the page is
+  // whole or the rows end.
+  let mut items = Vec::new();
+  let mut cursor = after;
+  loop {
+    let mut select = QueryBuilder::<Postgres>::new(format!("{LIBRARY} WHERE "));
+    caller.push_listed(&mut select, "l", given.realm)?;
+    select
+      .push(" AND l.id > ")
+      .push_bind(cursor)
+      .push(" ORDER BY l.id LIMIT ")
+      .push_bind(limit + 1);
+    let rows = select.build().fetch_all(&app.pool).await?;
+    let read = rows.iter().map(library_of).collect::<Result<Vec<_>, _>>()?;
+    let ended = read.len() as i64 <= limit;
+    cursor = read.last().map_or(cursor, |(library, _)| library.id);
+    items.extend(app.visible(&caller, read).await?);
+    if ended || items.len() as i64 > limit {
+      break;
+    }
+  }
   Ok(Json(paged(items, limit)))
 }
 
-/// A library's path checked: an absolute folder the service reads, outside its file root.
-fn folder_of(app: &crate::app::App, path: &str) -> Answer<std::path::PathBuf> {
+/// A library's path checked: an absolute folder the service reads, outside its file root, inside the own ground
+/// of the account the library belongs to.
+async fn folder_of(app: &App, account: &str, path: &str) -> Answer<std::path::PathBuf> {
   let refused = |why: &str| ApiError::of("not-a-folder", format!("{path} {why}."));
   let given = FilePath::new(path);
   if !given.is_absolute() {
@@ -55,15 +65,20 @@ fn folder_of(app: &crate::app::App, path: &str) -> Answer<std::path::PathBuf> {
   if folder.starts_with(&root) || root.starts_with(&folder) {
     return Err(refused("holds or stands inside the theater's file root"));
   }
+  if !app.within_ground(account, &folder).await? {
+    return Err(ApiError::forbidden(format!(
+      "{path} stands outside the account's own ground: its home and the work folders of its agents."
+    )));
+  }
   Ok(folder)
 }
 
 pub async fn create(State(app): Shared, headers: HeaderMap, bytes: Bytes) -> Answer<Response> {
   let caller = caller(&app.settings, &headers)?;
-  app.may_administer(&caller, "registers a library").await?;
   let new: NewLibrary = body(&bytes)?;
   let owner = caller.owner_in(new.realm)?;
-  let folder = folder_of(&app, &new.path)?;
+  caller.subject()?;
+  let folder = folder_of(&app, caller.account()?, &new.path).await?;
   let name = match new.name.as_deref() {
     Some(name) => one_line(name, "name")?,
     None => {
@@ -86,7 +101,7 @@ pub async fn create(State(app): Shared, headers: HeaderMap, bytes: Bytes) -> Ans
   )
   .bind(new.realm.word())
   .bind(&owner)
-  .bind(caller.creator())
+  .bind(caller.creator()?)
   .bind(&name)
   .bind(folder.to_string_lossy().as_ref())
   .bind(now_ms())
@@ -94,6 +109,13 @@ pub async fn create(State(app): Shared, headers: HeaderMap, bytes: Bytes) -> Ans
   .await?
   .ok_or_else(|| ApiError::conflict("The realm already holds a library at that path."))?;
   let id: i64 = row.try_get("id")?;
+  let (_, standing) = store::library(&app.pool, id)
+    .await?
+    .ok_or_else(|| ApiError::failed("the library was not kept"))?;
+  if let Err(why) = app.own(&standing).await {
+    sqlx::query("DELETE FROM libraries WHERE id = $1").bind(id).execute(&app.pool).await?;
+    return Err(why);
+  }
   scan::start(&app, id).await?;
   let (library, standing) = store::library(&app.pool, id)
     .await?
@@ -105,7 +127,7 @@ pub async fn create(State(app): Shared, headers: HeaderMap, bytes: Bytes) -> Ans
 pub async fn read(State(app): Shared, headers: HeaderMap, Path(id): Path<String>) -> Answer<Json<Library>> {
   let caller = caller(&app.settings, &headers)?;
   let id = id_of(&id, "library")?;
-  let (library, _) = caller.read(store::library(&app.pool, id).await?, "library")?;
+  let (library, _) = app.read(&caller, store::library(&app.pool, id).await?, "library").await?;
   Ok(Json(library))
 }
 
@@ -117,8 +139,8 @@ pub async fn change(
 ) -> Answer<Json<Library>> {
   let caller = caller(&app.settings, &headers)?;
   let id = id_of(&id, "library")?;
-  caller.read(store::library(&app.pool, id).await?, "library")?;
-  app.may_administer(&caller, "changes a library").await?;
+  let (_, standing) = app.read(&caller, store::library(&app.pool, id).await?, "library").await?;
+  app.may_change(&caller, &standing, "library").await?;
   let change: LibraryChange = body(&bytes)?;
   if let Some(name) = &change.name {
     sqlx::query("UPDATE libraries SET name = $2 WHERE id = $1")
@@ -137,8 +159,8 @@ pub async fn change(
 pub async fn delete(State(app): Shared, headers: HeaderMap, Path(id): Path<String>) -> Answer<Response> {
   let caller = caller(&app.settings, &headers)?;
   let id = id_of(&id, "library")?;
-  let (_, standing) = caller.read(store::library(&app.pool, id).await?, "library")?;
-  app.may_administer(&caller, "deletes a library").await?;
+  let (_, standing) = app.read(&caller, store::library(&app.pool, id).await?, "library").await?;
+  app.may_change(&caller, &standing, "library").await?;
   let derived = sqlx::query(
     "SELECT e.id AS episode, e.library_id IS NULL AS filed, s.id AS subtitle FROM episodes e \
      JOIN titles t ON t.id = e.title_id LEFT JOIN subtitles s ON s.episode_id = e.id WHERE t.library_id = $1",
@@ -164,8 +186,15 @@ pub async fn delete(State(app): Shared, headers: HeaderMap, Path(id): Path<Strin
 pub async fn scan(State(app): Shared, headers: HeaderMap, Path(id): Path<String>) -> Answer<Response> {
   let caller = caller(&app.settings, &headers)?;
   let id = id_of(&id, "library")?;
-  caller.read(store::library(&app.pool, id).await?, "library")?;
-  app.may_administer(&caller, "scans a library").await?;
+  let (library, standing) = app.read(&caller, store::library(&app.pool, id).await?, "library").await?;
+  app.may_change(&caller, &standing, "library").await?;
+  // A scan reads the folder again, so it reads only a folder that still stands in the library's owner's ground.
+  if !app.within_ground(standing.holder(), FilePath::new(&library.path)).await? {
+    return Err(ApiError::forbidden(format!(
+      "{} stands outside its owner's own ground: its home and the work folders of its agents.",
+      library.path
+    )));
+  }
   let (scan, fresh) = scan::start(&app, id).await?;
   Ok(if fresh { created(scan) } else { Json(scan).into_response() })
 }
@@ -179,7 +208,7 @@ pub async fn scans(
   let given = query(given)?;
   let caller = caller(&app.settings, &headers)?;
   let id = id_of(&id, "library")?;
-  caller.read(store::library(&app.pool, id).await?, "library")?;
+  app.read(&caller, store::library(&app.pool, id).await?, "library").await?;
   let (_, limit) = bounds(None, given.limit)?;
   let before = given.after.unwrap_or(i64::MAX);
   let rows = sqlx::query("SELECT * FROM scans WHERE library_id = $1 AND id < $2 ORDER BY id DESC LIMIT $3")

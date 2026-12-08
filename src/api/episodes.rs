@@ -20,6 +20,7 @@ use crate::media;
 use crate::names::{self, video_type};
 use crate::progress::reaches_done;
 use crate::range;
+use crate::relations::{self, Tuple, VIEWER};
 use crate::scan::write_read;
 use crate::store::{self, Stored, burn_of};
 use crate::wire::{
@@ -31,25 +32,32 @@ use crate::wire::{
 pub async fn readable(app: &App, caller: &Caller, id: &str) -> Answer<Stored> {
   let id = id_of(id, "episode")?;
   match store::episode(&app.pool, id, caller.account.as_deref()).await? {
-    Some(stored) if caller.reads(&stored.standing) => Ok(stored),
+    Some(stored) if app.reads(caller, &stored.standing).await? => Ok(stored),
     _ => Err(ApiError::not_found("No episode stands there.")),
   }
 }
 
-/// An episode the caller watches: one it reads, or one granted to its account, marked so (`docs/api.md`,
-/// 「Grants」). Only the routes that watch an episode reach it this way; every other route reads it as
-/// `readable` does.
+/// An episode the caller watches: one it reads, or one whose own object the account service names it a viewer
+/// of, a grant, marked so (`docs/api.md`, 「Grants」). Only the routes that watch an episode reach it this way;
+/// every other route reads it as `readable` does.
 pub async fn watchable(app: &App, caller: &Caller, id: &str) -> Answer<Stored> {
   let id = id_of(id, "episode")?;
   let account = caller.account.as_deref();
   let Some(mut stored) = store::episode(&app.pool, id, account).await? else {
     return Err(ApiError::not_found("No episode stands there."));
   };
-  if caller.reads(&stored.standing) {
-    return Ok(stored);
-  }
-  match account {
-    Some(account) if store::granted(&app.pool, id, account).await? => {
+  let subject = caller.subject()?;
+  let tuples: Vec<Tuple> = [stored.standing.object.clone(), relations::object("episode", id)]
+    .into_iter()
+    .map(|object| Tuple {
+      subject: subject.clone(),
+      relation: VIEWER,
+      object,
+    })
+    .collect();
+  match app.relations.checks(&tuples).await?.as_slice() {
+    [true, _] => Ok(stored),
+    [false, true] => {
       stored.episode.granted = true;
       Ok(stored)
     }
@@ -73,7 +81,7 @@ pub async fn file(
 ) -> Answer<Response> {
   let caller = caller(&app.settings, &headers)?;
   let (title, standing) = titles::readable(&app, &caller, &id).await?;
-  caller.may_change(&standing, "title")?;
+  app.may_change(&caller, &standing, "title").await?;
   let (file, file_name, filing) = match receive(&app, request).await? {
     Handed::Upload {
       file,
@@ -136,7 +144,7 @@ pub async fn file(
   .bind(filing.label.unwrap_or_default())
   .bind(&file_name)
   .bind(media_type)
-  .bind(caller.creator())
+  .bind(caller.creator()?)
   .bind(now)
   .fetch_one(&app.pool)
   .await?;
@@ -186,7 +194,7 @@ pub async fn change(
 ) -> Answer<Json<Episode>> {
   let caller = caller(&app.settings, &headers)?;
   let stored = readable(&app, &caller, &id).await?;
-  caller.may_change(&stored.standing, "episode")?;
+  app.may_change(&caller, &stored.standing, "episode").await?;
   let change: EpisodeChange = body(&bytes)?;
   let episode = stored.episode;
   // A move stands the episode under another title of its own realm, which the caller changes too; a library's
@@ -201,7 +209,7 @@ pub async fn change(
       let Some((title, standing)) = store::title(&app.pool, title_id).await? else {
         return Err(ApiError::of("unknown-title", format!("No title {title_id} stands.")));
       };
-      if !caller.reads(&standing) {
+      if !app.reads(&caller, &standing).await? {
         return Err(ApiError::of("unknown-title", format!("No title {title_id} stands.")));
       }
       if title.realm != episode.realm {
@@ -210,7 +218,7 @@ pub async fn change(
           format!("Episode {} is not moved to a title of another realm.", episode.id),
         ));
       }
-      caller.may_change(&standing, "title")?;
+      app.may_change(&caller, &standing, "title").await?;
       Some(title.id)
     }
     _ => None,
@@ -262,7 +270,7 @@ pub async fn change(
 pub async fn delete(State(app): Shared, headers: HeaderMap, Path(id): Path<String>) -> Answer<Response> {
   let caller = caller(&app.settings, &headers)?;
   let stored = readable(&app, &caller, &id).await?;
-  caller.may_change(&stored.standing, "episode")?;
+  app.may_change(&caller, &stored.standing, "episode").await?;
   if stored.episode.kind == EpisodeKind::Episode || stored.library_id.is_some() {
     return Err(ApiError::conflict("A library's episode goes with its file; it is not deleted alone."));
   }
@@ -379,6 +387,8 @@ pub async fn burn(
 ) -> Answer<Response> {
   let caller = caller(&app.settings, &headers)?;
   let stored = readable(&app, &caller, &id).await?;
+  // A burn files its output under the episode's title, so it is the title's editors'.
+  app.may_change(&caller, &stored.standing, "title").await?;
   let new: NewBurn = body(&bytes)?;
   match store::subtitle(&app.pool, new.subtitle_id).await? {
     Some(subtitle) if subtitle.episode_id == stored.episode.id => {}
@@ -389,7 +399,7 @@ pub async fn burn(
       ));
     }
   }
-  Ok(created(burns::start(&app, stored.episode.id, new.subtitle_id, caller.creator()).await?))
+  Ok(created(burns::start(&app, stored.episode.id, new.subtitle_id, caller.creator()?).await?))
 }
 
 pub async fn burns(

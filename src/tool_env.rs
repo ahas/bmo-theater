@@ -1,6 +1,7 @@
 //! Where the theater's tool finds the service (`docs/api.md`, 「The tool」): the data root's env file, the
-//! service's base address, token and the account the tool acts for written into it from the settings, readable by the user alone and
-//! rewritten only where it would change.
+//! service's base address and token written into it from the settings, readable by the user alone and rewritten
+//! only where it would change. The account a call acts for is never written here: the tool asks the receiver
+//! whose account the agent calling it acts as.
 
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -13,8 +14,6 @@ pub const ENV_FILE: &str = "env/theater.env";
 pub const ADDRESS_VARIABLE: &str = "THEATER_ADDRESS";
 /// The variable naming the service token.
 pub const TOKEN_VARIABLE: &str = "THEATER_TOKEN";
-/// The variable naming the account the tool acts for.
-pub const ACCOUNT_VARIABLE: &str = "THEATER_ACCOUNT";
 
 /// What writing the env file came to, and where it stands.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -41,13 +40,7 @@ pub fn env_text(settings: &Settings) -> Result<String, String> {
       ));
     }
   }
-  let account = settings.tool.account.trim();
-  if !account.is_empty() && !bare(account) {
-    return Err(format!("{ACCOUNT_VARIABLE} cannot stand bare in {ENV_FILE}"));
-  }
-  Ok(format!(
-    "{ADDRESS_VARIABLE}={address}\n{TOKEN_VARIABLE}={token}\n{ACCOUNT_VARIABLE}={account}\n"
-  ))
+  Ok(format!("{ADDRESS_VARIABLE}={address}\n{TOKEN_VARIABLE}={token}\n"))
 }
 
 /// The env file written under the data root, where it would change.

@@ -7,6 +7,7 @@ use sqlx::postgres::PgRow;
 use sqlx::{PgPool, Postgres, QueryBuilder, Row};
 
 use crate::caller::Standing;
+use crate::relations;
 use crate::wire::{
   Burn, BurnedFrom, Episode, EpisodeKind, Grant, JobState, Library, Permission, Playlist, Position, Realm,
   Scan, Share, Subtitle, SubtitleFormat, Title, TitleKind,
@@ -28,12 +29,14 @@ fn state(row: &PgRow) -> Read<JobState> {
   JobState::of(&word).ok_or_else(|| decode("the state", &word))
 }
 
-/// Where the row's member stands, read from its `realm`, `owner` and the named creator column.
-fn standing(row: &PgRow, creator: &str) -> Read<Standing> {
+/// Where the row's member stands, read from its `realm`, `owner` and the named creator column, as the object of
+/// `kind` the named id column names.
+fn standing(row: &PgRow, creator: &str, kind: &str, id: &str) -> Read<Standing> {
   Ok(Standing {
     realm: realm(row)?,
     owner: row.try_get("owner")?,
     creator: row.try_get(creator)?,
+    object: relations::object(kind, row.try_get(id)?),
   })
 }
 
@@ -62,7 +65,7 @@ pub fn library_of(row: &PgRow) -> Read<(Library, Standing)> {
       title_count: row.try_get("title_count")?,
       episode_count: row.try_get("episode_count")?,
     },
-    standing(row, "creator")?,
+    standing(row, "creator", "library", "id")?,
   ))
 }
 
@@ -137,7 +140,7 @@ pub fn title_of(row: &PgRow) -> Read<(Title, Standing)> {
       poster_width: row.try_get("poster_width")?,
       poster_height: row.try_get("poster_height")?,
     },
-    standing(row, "creator")?,
+    standing(row, "creator", "title", "id")?,
   ))
 }
 
@@ -224,7 +227,7 @@ pub fn episode_of(row: &PgRow) -> Read<Stored> {
       created_at: row.try_get("created_at")?,
       changed_at: row.try_get("changed_at")?,
     },
-    standing: standing(row, "title_creator")?,
+    standing: standing(row, "title_creator", "title", "title_id")?,
     path: row.try_get("path")?,
     library_id: row.try_get("library_id")?,
   })
@@ -366,7 +369,7 @@ pub async fn playlist_from(pool: &PgPool, row: &PgRow) -> Read<(Playlist, Standi
       created_at: row.try_get("created_at")?,
       changed_at: row.try_get("changed_at")?,
     },
-    standing(row, "creator")?,
+    standing(row, "creator", "playlist", "id")?,
   ))
 }
 

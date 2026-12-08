@@ -3,6 +3,7 @@
 //! (`docs/design.md`, `docs/api.md`).
 
 pub mod api;
+pub mod agency;
 pub mod app;
 pub mod burns;
 pub mod caller;

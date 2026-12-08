@@ -41,11 +41,13 @@ pub const KINDS: [&str; 23] = [
   "share.deleted",
 ];
 
-/// One event, and the account whose `mine` realm or position it belongs to, where it is one's.
+/// One event, and who reads it: the one account it belongs to, where it is one's own (a position), and the
+/// object whose viewers read it, where it tells of a member (`docs/api.md`, 「Events the theater publishes」).
 #[derive(Clone, Debug)]
 pub struct Record {
   pub event: StreamEvent,
   pub account: Option<String>,
+  pub object: Option<String>,
 }
 
 /// The kept events and the live readers.
@@ -81,7 +83,7 @@ impl Events {
   }
 
   /// One event published.
-  pub fn publish(&self, kind: &str, data: impl Serialize, account: Option<String>) {
+  pub fn publish(&self, kind: &str, data: impl Serialize, account: Option<String>, object: Option<String>) {
     let Ok(mut kept) = self.kept.lock() else {
       return;
     };
@@ -94,6 +96,7 @@ impl Events {
         data: serde_json::to_value(data).unwrap_or_default(),
       },
       account,
+      object,
     };
     kept.1.push_back(record.clone());
     while kept.1.len() > KEPT {

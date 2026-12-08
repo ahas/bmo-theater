@@ -1,6 +1,6 @@
 //! The theater as a project's source (`docs/api.md`, 「As a project's source」): the three reads bmo-project's
 //! source contract asks, each for the reader the service-token call names in `Owner-Key`, judged as that reader's
-//! own console call would be — their own realm's titles and the organization's.
+//! own console call would be: the titles the account service names the reader a viewer of.
 
 use axum::extract::rejection::QueryRejection;
 use axum::extract::{Query, State};
@@ -63,19 +63,33 @@ pub async fn find(
     return Ok(Json(json!({ "items": [] })));
   }
   let limit = given.limit.unwrap_or(20).clamp(1, FIND_MOST);
-  let mut select = QueryBuilder::<Postgres>::new(format!("{TITLE} AND "));
-  caller.push_visible(&mut select, "t", None)?;
-  if let Some(part) = given.q.as_deref().map(str::trim).filter(|part| !part.is_empty()) {
-    let escaped = part.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_");
-    select.push(" AND t.name ILIKE ").push_bind(format!("%{escaped}%"));
+  // Bounded by the query, then checked against the account service's relations, reading on until the answer
+  // holds `limit` titles or the rows end.
+  let mut found = Vec::new();
+  let mut before = i64::MAX;
+  loop {
+    let mut select = QueryBuilder::<Postgres>::new(format!("{TITLE} AND "));
+    caller.push_listed(&mut select, "t", None)?;
+    if let Some(part) = given.q.as_deref().map(str::trim).filter(|part| !part.is_empty()) {
+      let escaped = part.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_");
+      select.push(" AND t.name ILIKE ").push_bind(format!("%{escaped}%"));
+    }
+    select.push(" AND t.id < ").push_bind(before);
+    select.push(" ORDER BY t.id DESC LIMIT ").push_bind(limit);
+    let rows = select.build().fetch_all(&app.pool).await?;
+    let read = rows.iter().map(title_of).collect::<Result<Vec<_>, _>>()?;
+    let ended = (read.len() as i64) < limit;
+    before = read.last().map_or(before, |(title, _)| title.id);
+    found.extend(app.visible(&caller, read).await?);
+    if ended || found.len() as i64 >= limit {
+      break;
+    }
   }
-  select.push(" ORDER BY t.id DESC LIMIT ").push_bind(limit);
-  let rows = select.build().fetch_all(&app.pool).await?;
-  let mut items = Vec::new();
-  for row in &rows {
-    let (title, _) = title_of(row)?;
-    items.push(json!({ "ref": title.id.to_string(), "title": title.name, "summary": summary(&title) }));
-  }
+  found.truncate(limit as usize);
+  let items: Vec<Value> = found
+    .iter()
+    .map(|title| json!({ "ref": title.id.to_string(), "title": title.name, "summary": summary(title) }))
+    .collect();
   Ok(Json(json!({ "items": items })))
 }
 
@@ -95,7 +109,11 @@ pub async fn resolve(
   let mut items = Vec::new();
   for reference in body.refs.iter().take(200) {
     let found = match reference.parse::<i64>() {
-      Ok(id) => caller.read(store::title(&app.pool, id).await?, "title").ok(),
+      Ok(id) => match app.read(&caller, store::title(&app.pool, id).await?, "title").await {
+        Ok(found) => Some(found),
+        Err(why) if why.code == "not-found" => None,
+        Err(why) => return Err(why),
+      },
       Err(_) => None,
     };
     items.push(match found {
@@ -132,6 +150,6 @@ pub async fn read(
     .reference
     .parse::<i64>()
     .map_err(|_| ApiError::not_found("No title stands there."))?;
-  caller.read(store::title(&app.pool, id).await?, "title")?;
+  app.read(&caller, store::title(&app.pool, id).await?, "title").await?;
   Err(ApiError::no_text())
 }

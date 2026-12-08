@@ -434,6 +434,11 @@ async fn run(app: &Arc<App>, library: i64, scan: i64) -> Result<(), String> {
       continue;
     }
     if new_title && let Ok(Some((made, standing))) = store::title(&app.pool, title_id).await {
+      // A title a scan makes is owned as its library is; where the account service does not take it now, the
+      // next start's pass writes it.
+      if let Err(why) = app.own(&standing).await {
+        eprintln!("bmo-theater: the relations of title {title_id} were not written: {}", why.error);
+      }
       app.publish("title.created", &made, &standing);
     }
     for planned in &title.episodes {

@@ -13,9 +13,10 @@ use crate::burns::original_name;
 use crate::caller::{Caller, Standing, caller};
 use crate::error::ApiError;
 use crate::names;
+use crate::relations;
 use crate::store;
 use crate::subtitles::{convert, decode};
-use crate::wire::{Deleted, Page, Subtitle, SubtitleByPath, SubtitleFormat, now_ms};
+use crate::wire::{Deleted, Page, Realm, Subtitle, SubtitleByPath, SubtitleFormat, now_ms};
 
 pub async fn list(
   State(app): Shared,
@@ -100,7 +101,7 @@ pub async fn add(
   .bind(format.word())
   .bind(&file_name)
   .bind(converted.cues as i64)
-  .bind(caller.creator())
+  .bind(caller.creator()?)
   .bind(now_ms())
   .fetch_one(&app.pool)
   .await?;
@@ -120,6 +121,18 @@ pub async fn add(
   let subtitle = store::subtitle(&app.pool, id)
     .await?
     .ok_or_else(|| ApiError::failed("the subtitle was not kept"))?;
+  // The one who adds a subtitle owns it, beside the editors of its episode's title.
+  let own = Standing {
+    realm: Realm::Mine,
+    owner: subtitle.creator.clone(),
+    creator: subtitle.creator.clone(),
+    object: relations::object("subtitle", id),
+  };
+  if let Err(why) = app.own(&own).await {
+    sqlx::query("DELETE FROM subtitles WHERE id = $1").bind(id).execute(&app.pool).await?;
+    remove_folder(&folder).await;
+    return Err(why);
+  }
   app.publish("subtitle.created", &subtitle, &stored.standing);
   Ok(created(subtitle))
 }
@@ -217,11 +230,8 @@ pub async fn delete(
     return Err(ApiError::no_route());
   }
   let (subtitle, standing) = readable(&app, &caller, id).await?;
-  let own = Standing {
-    creator: subtitle.creator.clone(),
-    ..standing.clone()
-  };
-  caller.may_change(&own, "subtitle")?;
+  let own = relations::object("subtitle", subtitle.id);
+  app.may_change_any(&caller, &[&own, &standing.object], "subtitle").await?;
   sqlx::query("DELETE FROM subtitles WHERE id = $1")
     .bind(subtitle.id)
     .execute(&app.pool)

@@ -49,7 +49,7 @@ pub const CODES: [(&str, u16, &str); 21] = [
   ("not-ready", 503, "the service cannot answer yet"),
   (
     "access-unchecked",
-    503,
+    502,
     "a standing the account service answers could not be read, so nothing is allowed on it",
   ),
 ];
