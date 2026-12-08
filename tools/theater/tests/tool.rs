@@ -10,9 +10,15 @@ use axum::http::{HeaderMap, Method, StatusCode};
 use axum::response::{IntoResponse, Json, Response};
 use axum::routing::any;
 use serde_json::{Value, json};
-use theater_tool::{ENTRIES, Handed, Service, Session, answer, episode_line};
+use theater_tool::{DATA_ROOT_VARIABLE, ENTRIES, Handed, Service, Session, answer, episode_line};
 
 const DIR: &str = env!("CARGO_MANIFEST_DIR");
+/// The folder the stand-in receiver answers as the turn's own, holding the files the filing entries name.
+const FILES: &str = concat!(env!("CARGO_TARGET_TMPDIR"), "/tool-files");
+const VIDEO: &str = concat!(env!("CARGO_TARGET_TMPDIR"), "/tool-files/intro.mp4");
+const SUBTITLE: &str = concat!(env!("CARGO_TARGET_TMPDIR"), "/tool-files/a.srt");
+/// The account the stand-in receiver answers the turn acts as.
+const ACCOUNT: &str = "41";
 
 /// One request the stand-in was asked: method, path, query, its Owner-Key and its body.
 type Asked = (String, String, String, String, Value);
@@ -20,6 +26,30 @@ type Asked = (String, String, String, String, Value);
 #[derive(Clone, Default)]
 struct Stand {
   asked: Arc<Mutex<Vec<Asked>>>,
+  address: String,
+}
+
+impl Stand {
+  /// One call, as the tool host hands it inside a turn whose receiver is this stand-in.
+  fn handed(&self, entry: &str, arguments: Value) -> Handed {
+    Handed {
+      protocol: 1,
+      kind: "call".into(),
+      entry: format!("bmo/{entry}"),
+      arguments,
+      session: Session {
+        variables: [
+          (DATA_ROOT_VARIABLE, "/no-data-root-for-this-call"),
+          ("RECEIVER_ADDRESS", self.address.as_str()),
+          ("RECEIVER_TOKEN", "a-token"),
+          ("BMO_TURN_AGENT", "agent-a"),
+        ]
+        .into_iter()
+        .map(|(name, value)| (name.to_owned(), value.to_owned()))
+        .collect(),
+      },
+    }
+  }
 }
 
 fn title(id: i64, name: &str) -> Value {
@@ -39,6 +69,10 @@ async fn answer_for(
   RawQuery(query): RawQuery,
   body: Bytes,
 ) -> Response {
+  // The receiver's answer for the turn: whom it acts as, and its own folder.
+  if rest == "acting-account" {
+    return Json(json!({ "account": ACCOUNT, "folders": [FILES] })).into_response();
+  }
   let query = query.unwrap_or_default();
   let body: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
   let key = headers.get("owner-key").and_then(|value| value.to_str().ok()).unwrap_or("").to_owned();
@@ -128,28 +162,28 @@ async fn answer_for(
   }
 }
 
+/// The stand-in theater service and receiver at one address of the test's own, with the files a filing names.
 async fn stand() -> (Stand, Service) {
-  let stand = Stand::default();
-  let app = Router::new().route("/{*rest}", any(answer_for)).with_state(stand.clone());
+  std::fs::create_dir_all(FILES).unwrap();
+  std::fs::write(VIDEO, "a video").unwrap();
+  std::fs::write(SUBTITLE, "1\n00:00:01,000 --> 00:00:02,000\nHello\n").unwrap();
   let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
   let address = format!("http://{}", listener.local_addr().unwrap());
+  let stand = Stand {
+    address: address.clone(),
+    ..Stand::default()
+  };
+  let app = Router::new().route("/{*rest}", any(answer_for)).with_state(stand.clone());
   tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
   let service = Service {
     url: address,
     token: "token".into(),
-    account: Some("1".into()),
   };
   (stand, service)
 }
 
-fn handed(entry: &str, arguments: Value) -> Handed {
-  Handed {
-    protocol: 1,
-    kind: "call".into(),
-    entry: format!("bmo/{entry}"),
-    arguments,
-    session: Session::default(),
-  }
+fn stands(path: &str) -> String {
+  std::fs::canonicalize(path).unwrap().to_string_lossy().into_owned()
 }
 
 #[test]
@@ -175,14 +209,14 @@ fn the_manifest_declares_every_entry_this_executable_answers() {
 async fn filing_finds_or_makes_the_title_and_answers_a_link() {
   let (stand, service) = stand().await;
   let filed = answer(
-    &handed("theater_file", json!({ "path": "/tmp/intro.mp4", "title": "Reports", "share": true })),
+    &stand.handed("theater_file", json!({ "path": VIDEO, "title": "Reports", "share": true })),
     &service,
   )
   .await;
   assert!(!filed.is_error, "{}", filed.text());
   assert!(filed.text().contains("https://console.test/theater/share/t"), "{}", filed.text());
   let made =
-    answer(&handed("theater_file", json!({ "path": "/tmp/intro.mp4", "title": "Fresh" })), &service).await;
+    answer(&stand.handed("theater_file", json!({ "path": VIDEO, "title": "Fresh" })), &service).await;
   assert!(!made.is_error, "{}", made.text());
   let asked = stand.asked.lock().unwrap().clone();
   let routes: Vec<String> = asked.iter().map(|(method, path, ..)| format!("{method} {path}")).collect();
@@ -197,8 +231,11 @@ async fn filing_finds_or_makes_the_title_and_answers_a_link() {
       "POST /titles/9/episodes"
     ]
   );
-  assert!(asked.iter().all(|(.., key, _)| key == "1"), "every call names the owner's account");
-  assert_eq!(asked[1].4, json!({ "path": "/tmp/intro.mp4" }));
+  assert!(
+    asked.iter().all(|(.., key, _)| key == ACCOUNT),
+    "every call names the account the receiver answered"
+  );
+  assert_eq!(asked[1].4, json!({ "path": stands(VIDEO) }));
   assert_eq!(asked[4].4, json!({ "realm": "mine", "name": "Fresh", "kind": "clip" }));
 }
 
@@ -211,7 +248,7 @@ async fn every_other_entry_calls_its_route() {
     ("theater_show", json!({ "episodeId": 3 }), "GET /episodes/3/subtitles"),
     (
       "theater_subtitle_add",
-      json!({ "episodeId": 3, "path": "/tmp/a.srt", "language": "en" }),
+      json!({ "episodeId": 3, "path": SUBTITLE, "language": "en" }),
       "POST /episodes/3/subtitles",
     ),
     ("theater_playlist_make", json!({ "name": "Run", "episodeIds": [3] }), "POST /playlists"),
@@ -225,12 +262,12 @@ async fn every_other_entry_calls_its_route() {
     ("theater_burn", json!({ "episodeId": 3, "subtitleId": 4 }), "POST /episodes/3/burns"),
   ];
   for (entry, arguments, route) in calls {
-    let answered = answer(&handed(entry, arguments), &service).await;
+    let answered = answer(&stand.handed(entry, arguments), &service).await;
     assert!(!answered.is_error, "{entry}: {}", answered.text());
     let last = stand.asked.lock().unwrap().last().cloned().unwrap();
     assert_eq!(format!("{} {}", last.0, last.1), route, "{entry}");
   }
-  let progress = answer(&handed("theater_progress", json!({ "playlistId": 6 })), &service).await;
+  let progress = answer(&stand.handed("theater_progress", json!({ "playlistId": 6 })), &service).await;
   assert!(progress.text().contains("Next: episode 8, from 0:12."), "{}", progress.text());
   let asked = stand.asked.lock().unwrap().clone();
   assert!(
@@ -238,9 +275,9 @@ async fn every_other_entry_calls_its_route() {
     "{}",
     asked[0].2
   );
-  let refused = answer(&handed("theater_progress", json!({})), &service).await;
+  let refused = answer(&stand.handed("theater_progress", json!({})), &service).await;
   assert!(refused.is_error);
-  let unknown = answer(&handed("theater_nothing", json!({})), &service).await;
+  let unknown = answer(&stand.handed("theater_nothing", json!({})), &service).await;
   assert!(unknown.is_error);
 }
 
@@ -248,7 +285,7 @@ async fn every_other_entry_calls_its_route() {
 async fn a_work_is_renamed_moved_and_deleted() {
   let (stand, service) = stand().await;
   let renamed = answer(
-    &handed(
+    &stand.handed(
       "theater_work_rename",
       json!({ "episodeId": 3, "name": "Introduction", "label": "rev.4" }),
     ),
@@ -257,16 +294,16 @@ async fn a_work_is_renamed_moved_and_deleted() {
   .await;
   assert!(!renamed.is_error, "{}", renamed.text());
   assert!(renamed.text().contains("Introduction"), "{}", renamed.text());
-  let moved = answer(&handed("theater_work_move", json!({ "episodeId": 3, "titleId": 7 })), &service).await;
+  let moved = answer(&stand.handed("theater_work_move", json!({ "episodeId": 3, "titleId": 7 })), &service).await;
   assert!(!moved.is_error, "{}", moved.text());
   assert_eq!(moved.structured.as_ref().unwrap()["titleId"], 7);
   let added =
-    answer(&handed("theater_work_move", json!({ "episodeId": 3, "playlistId": 6 })), &service).await;
+    answer(&stand.handed("theater_work_move", json!({ "episodeId": 3, "playlistId": 6 })), &service).await;
   assert!(!added.is_error, "{}", added.text());
   let removed =
-    answer(&handed("theater_playlist_remove", json!({ "playlistId": 6, "episodeId": 3 })), &service).await;
+    answer(&stand.handed("theater_playlist_remove", json!({ "playlistId": 6, "episodeId": 3 })), &service).await;
   assert!(!removed.is_error, "{}", removed.text());
-  let deleted = answer(&handed("theater_work_delete", json!({ "episodeId": 3 })), &service).await;
+  let deleted = answer(&stand.handed("theater_work_delete", json!({ "episodeId": 3 })), &service).await;
   assert!(!deleted.is_error, "{}", deleted.text());
   assert_eq!(deleted.structured.as_ref().unwrap(), &json!({ "id": 3 }));
 
@@ -288,13 +325,13 @@ async fn a_work_is_renamed_moved_and_deleted() {
   assert_eq!(asked[2].4, json!({ "episodeIds": [3] }));
   assert_eq!(asked[4].4, json!({ "episodeIds": [] }));
 
-  let nowhere = answer(&handed("theater_work_move", json!({ "episodeId": 3 })), &service).await;
+  let nowhere = answer(&stand.handed("theater_work_move", json!({ "episodeId": 3 })), &service).await;
   assert!(nowhere.is_error);
   let missing =
-    answer(&handed("theater_playlist_remove", json!({ "playlistId": 6, "episodeId": 9 })), &service).await;
+    answer(&stand.handed("theater_playlist_remove", json!({ "playlistId": 6, "episodeId": 9 })), &service).await;
   assert!(missing.is_error);
   let wrong_place = answer(
-    &handed("theater_playlist_remove", json!({ "playlistId": 6, "episodeId": 9, "at": 0 })),
+    &stand.handed("theater_playlist_remove", json!({ "playlistId": 6, "episodeId": 9, "at": 0 })),
     &service,
   )
   .await;
@@ -303,12 +340,12 @@ async fn a_work_is_renamed_moved_and_deleted() {
 
 #[tokio::test]
 async fn a_refused_caller_hears_the_service_sentence() {
-  let (_, service) = stand().await;
+  let (stand, service) = stand().await;
   for (entry, arguments) in [
     ("theater_work_rename", json!({ "episodeId": 2, "name": "Taken" })),
     ("theater_work_delete", json!({ "episodeId": 2 })),
   ] {
-    let refused = answer(&handed(entry, arguments), &service).await;
+    let refused = answer(&stand.handed(entry, arguments), &service).await;
     assert!(refused.is_error, "{entry}");
     assert!(
       refused.text().contains("Only its owner or creator changes this episode."),

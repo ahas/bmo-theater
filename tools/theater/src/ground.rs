@@ -1,16 +1,17 @@
-//! Whom one call of the theater tool may open a path of this machine beneath (`docs/api.md`, 「The tool」).
+//! Whom one call of the theater tool acts for, and what path of this machine it may open (`docs/api.md`,
+//! 「The tool」).
 //!
-//! Every call that names a path files it from the folders that are its own: the call names the turn's
-//! supervisor, the receiver answers whose account the turn acts as and which folders are that account's own,
-//! and the path is opened beneath one of them — nothing outward is followed, a link laid inside a folder
-//! leads nowhere out and `..` climbs nothing, and what is handed to the service is the place that file stands
-//! at. A registered library folder is the service's own reading of a folder the settings name and stands
-//! outside this rule.
+//! Every call names the turn's supervisor, and the receiver answers whose account the turn acts as and which
+//! folders are that account's own. The account is the Owner-Key of every call of the service, which judges it by
+//! the account service's relations; no account of the tool's own stands anywhere. A call that names a path files
+//! it from those folders: the path is opened beneath one of them — nothing outward is followed, a link laid
+//! inside a folder leads nowhere out and `..` climbs nothing — and what is handed to the service is the place
+//! that file stands at.
 //!
 //! The opening itself is the base library's, the one every unit taking a caller's path stands on. Held here is
 //! only whom a call acts for, where that is answered, and the sentence a path beyond the ground is answered
-//! with. The folders are never taken from the call, no hand of the tool's own keeps the machine whole, and a
-//! ground that cannot be read refuses the call rather than reaching the machine.
+//! with. Neither the account nor the folders are taken from the call, and an answer that cannot be read refuses
+//! the call rather than acting for anyone.
 
 use std::path::{Component, Path, PathBuf};
 
@@ -35,6 +36,63 @@ pub const OUTSIDE: &str = "path-outside: the path is not one of the caller's own
 /// What a call whose ground cannot be read is refused with. It names nothing of any file.
 pub const UNKNOWN: &str = "ground-unknown";
 
+/// Whom one call acts for, as the receiver answered it for the turn's supervisor.
+pub struct Acting {
+  /// The account the turn acts as, sent as the Owner-Key of every call of the service.
+  pub account: String,
+  answered: Value,
+  agent: String,
+}
+
+impl Acting {
+  /// The standing of the call the session record stands for: the record's own variables first, then the
+  /// environment the host handed, then the data root's env file name the supervisor and the receiver, and the
+  /// receiver is asked once.
+  pub async fn of(session: &Session) -> Result<Self, String> {
+    let agent = variable(session, AGENT_VARIABLE).ok_or_else(|| {
+      refused(
+        "the call names no supervisor's turn, so whom it acts for cannot be read; a call runs inside a turn, \
+         where the receiver answers it"
+          .to_owned(),
+      )
+    })?;
+    let (address, token) = receiver(session).ok_or_else(|| {
+      refused(format!(
+        "the receiver is named nowhere this call reads, so whom the call acts for cannot be read; it stands in \
+         {RECEIVER_FILE} under the data root, or in {RECEIVER_ADDRESS} and {RECEIVER_TOKEN}"
+      ))
+    })?;
+
+    Self::answered(acting_account(&address, &token, &agent).await?, &agent)
+  }
+
+  /// The standing one receiver's answer gives: its account, or a refusal where it names none.
+  pub fn answered(answered: Value, agent: &str) -> Result<Self, String> {
+    let account = match answered.get("account") {
+      Some(Value::Number(number)) => number.to_string(),
+      Some(Value::String(word)) => word.trim().to_owned(),
+      _ => String::new(),
+    };
+
+    if account.is_empty() {
+      return Err(refused(format!(
+        "the receiver answered no account {agent} acts as, so nothing is asked for anyone"
+      )));
+    }
+
+    Ok(Self {
+      account,
+      answered,
+      agent: agent.to_owned(),
+    })
+  }
+
+  /// The folders a path of this call is opened beneath.
+  pub fn ground(&self) -> Result<Ground, String> {
+    Ground::standing(&self.answered, &self.agent)
+  }
+}
+
 /// Whom one call reaches on this machine.
 pub struct Ground {
   opening: bmo_app_transport::Ground,
@@ -51,28 +109,6 @@ impl Ground {
       opening: bmo_app_transport::Ground::Own(folders.clone()),
       folders,
     }
-  }
-
-  /// The standing of the call the session record stands for, read for the call that names a path: the record's
-  /// own variables first, then the environment the host handed, then the data root's env file. The receiver is
-  /// asked once, for the turn's supervisor, and it answers whose account the turn acts as and which folders are
-  /// that account's own.
-  pub async fn of(session: &Session) -> Result<Self, String> {
-    let agent = variable(session, AGENT_VARIABLE).ok_or_else(|| {
-      refused(
-        "the call names no supervisor's turn, so whose folders are its own cannot be read; a filing runs \
-               inside a turn, where the receiver answers the ground"
-          .to_owned(),
-      )
-    })?;
-    let (address, token) = receiver(session).ok_or_else(|| {
-      refused(format!(
-        "the receiver is named nowhere this call reads, so whose folders are the caller's own cannot be read; it \
-         stands in {RECEIVER_FILE} under the data root, or in {RECEIVER_ADDRESS} and {RECEIVER_TOKEN}"
-      ))
-    })?;
-
-    Self::standing(&acting_account(&address, &token, &agent).await?, &agent)
   }
 
   /// The standing the receiver's answer gives a call: these folders where the answer holds folders of its own,
@@ -142,7 +178,7 @@ fn variable(session: &Session, name: &str) -> Option<String> {
 /// The receiver's boundary, as a placed tool finds it: the record's variables, then the environment, then this
 /// file under the call's data root.
 fn receiver(session: &Session) -> Option<(String, String)> {
-  let kept = env_file(&data_root(session));
+  let kept = env_file(&data_root(session).join(RECEIVER_FILE));
   let named = |name: &str| {
     variable(session, name)
       .or_else(|| kept.get(name).map(|value| value.trim().to_owned()).filter(|value| !value.is_empty()))

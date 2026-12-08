@@ -1,6 +1,6 @@
-//! Whom a filing call reaches on this machine, and how the video or subtitle file its `path` names is opened
-//! (`docs/api.md`, 「The tool」): the folders the receiver answers as the account's own, the machine whole for the
-//! hand that keeps it, and the one sentence for a path beyond that ground, answered before the service is asked.
+//! Whom a call acts for and reaches on this machine, and how the video or subtitle file its `path` names is
+//! opened (`docs/api.md`, 「The tool」): the account and the folders the receiver answers as the account's own,
+//! and the one sentence for a path beyond that ground, answered before the service is asked.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -189,7 +189,6 @@ fn service_at(address: &str) -> Service {
   Service {
     url: address.to_owned(),
     token: "token".into(),
-    account: Some("1".into()),
   }
 }
 
@@ -373,7 +372,8 @@ async fn a_turn_that_names_no_supervisor_files_nothing() {
   let (theater, calls) = service().await;
   let mut session = record(&address);
 
-  session.variables.remove("BMO_TURN_AGENT");
+  // Named empty rather than left out, so the supervisor of the turn running the tests is not read instead.
+  session.variables.insert("BMO_TURN_AGENT".to_owned(), String::new());
 
   let refused = answer(
     &call("theater_file", json!({ "path": word(&scratch.mine()), "titleId": 7 }), session),
@@ -415,7 +415,7 @@ async fn the_job_runners_marker_is_no_hand_beyond_the_turns_own_ground() {
 }
 
 #[tokio::test]
-async fn an_entry_that_names_no_path_asks_nothing_of_any_receiver() {
+async fn an_entry_that_names_no_path_acts_as_the_answered_account_without_folders() {
   let (address, asked) = receiver(json!({ "account": ACCOUNT, "folders": [] })).await;
   let (theater, calls) = service().await;
 
@@ -426,6 +426,26 @@ async fn an_entry_that_names_no_path_asks_nothing_of_any_receiver() {
   .await;
 
   assert!(!found.is_error, "{}", found.text());
-  assert!(asked.lock().unwrap().is_empty(), "an entry naming no file reaches no receiver");
+  assert_eq!(
+    *asked.lock().unwrap(),
+    [format!("/acting-account?supervisor={AGENT}")],
+    "whom the call acts for is asked even where no file is named"
+  );
   assert_eq!(asked_of(&calls).len(), 1, "the entry made its own call");
+}
+
+#[tokio::test]
+async fn an_answer_naming_no_account_asks_nothing_of_the_service() {
+  let scratch = Scratch::new("entry-nobody");
+  let (address, _) = receiver(json!({ "folders": [word(&scratch.own)] })).await;
+  let (theater, calls) = service().await;
+
+  let refused = answer(
+    &call("theater_titles", json!({ "query": "Rep" }), record(&address)),
+    &service_at(&theater),
+  )
+  .await;
+
+  assert!(refused.text().starts_with(UNKNOWN), "{}", refused.text());
+  assert!(asked_of(&calls).is_empty(), "nothing is asked for nobody");
 }

@@ -1,6 +1,7 @@
 //! The theater tool (`docs/api.md`, 「The tool」): what the tool host hands a call and what it answers
 //! (bmo-pocket's `docs/mcp-host.md`, 「A call」), and each entry as one or a few calls of theater routes, made with
-//! the service token and the owner's account the deployment writes into the data root's `env/theater.env`.
+//! the service token the deployment writes into the data root's `env/theater.env` and, as the Owner-Key, the
+//! account the receiver answers the turn acts as (`ground`).
 
 use std::collections::BTreeMap;
 use std::io::{Read, Write};
@@ -32,11 +33,11 @@ pub const ENTRIES: [&str; 12] = [
 
 /// The data root handed in the record's variables.
 pub const DATA_ROOT_VARIABLE: &str = "BMO_DATA_DIR";
-/// The env file under the data root the service's address, token and account are read from.
+/// The env file under the data root the service's address and token are read from.
 pub const ENV_FILE: &str = "env/theater.env";
 
 /// One session's record, as much of it as the tool reads. The record's account is not among them: whom a
-/// filing acts for, and which folders are its own, is the receiver's answer for the turn the call names
+/// call acts for, and which folders are its own, is the receiver's answer for the turn the call names
 /// (`ground`).
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -100,12 +101,17 @@ impl Answer {
   }
 }
 
-/// The theater service as the tool reaches it, and the account it acts for.
+/// The theater service as the tool reaches it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Service {
   pub url: String,
   pub token: String,
-  pub account: Option<String>,
+}
+
+/// The service as one call reaches it: acting as the account the receiver answered.
+struct Reach<'a> {
+  service: &'a Service,
+  account: &'a str,
 }
 
 /// The data root: the record's, else this process's, else the deployment's conventional one under the home.
@@ -131,8 +137,8 @@ pub(crate) fn env_file(path: &Path) -> BTreeMap<String, String> {
     .unwrap_or_default()
 }
 
-/// The service: `THEATER_ADDRESS`, `THEATER_TOKEN` and `THEATER_ACCOUNT` of the call's environment, else of the
-/// data root's `env/theater.env`.
+/// The service: `THEATER_ADDRESS` and `THEATER_TOKEN` of the call's environment, else of the data root's
+/// `env/theater.env`.
 pub fn service(session: &Session) -> Result<Service, String> {
   let file = env_file(&data_root(session).join(ENV_FILE));
   let variable = |name: &str| {
@@ -146,7 +152,6 @@ pub fn service(session: &Session) -> Result<Service, String> {
     (Some(url), Some(token)) => Ok(Service {
       url: url.trim_end_matches('/').to_owned(),
       token,
-      account: variable("THEATER_ACCOUNT"),
     }),
     _ => Err(format!(
       "the theater's address or token is set nowhere: no THEATER_ADDRESS and THEATER_TOKEN in {ENV_FILE}"
@@ -161,7 +166,7 @@ pub fn entry_name(entry: &str) -> &str {
 
 /// One call of a route: its answer as JSON, or the service's refusal in words.
 async fn call(
-  service: &Service,
+  reach: &Reach<'_>,
   method: reqwest::Method,
   path: &str,
   query: &[(&str, String)],
@@ -170,15 +175,14 @@ async fn call(
   // The road is the base's: the service's socket where one answers beside the port of its address
   // on this machine, the address itself everywhere else. Built per call, so a service that stands
   // again under a new socket is reached by it on the next call.
+  let service = reach.service;
   let mut request = bmo_app_transport::apply(reqwest::Client::builder().no_proxy(), &service.url)
     .build()
     .map_err(|why| format!("no HTTP client: {why}"))?
     .request(method, format!("{}{path}", service.url))
     .bearer_auth(&service.token)
+    .header("Owner-Key", reach.account)
     .query(query);
-  if let Some(account) = &service.account {
-    request = request.header("Owner-Key", account);
-  }
   if let Some(body) = body {
     request = request.json(body);
   }
@@ -275,7 +279,7 @@ fn realm_of(arguments: &Value) -> Result<&str, String> {
 }
 
 /// The title a filing names: by id, else by its exact name in the realm, made as a clip title where none bears it.
-async fn title_for(service: &Service, arguments: &Value) -> Result<Value, String> {
+async fn title_for(service: &Reach<'_>, arguments: &Value) -> Result<Value, String> {
   use reqwest::Method;
   if let Some(id) = number(arguments, "titleId") {
     return call(service, Method::GET, &format!("/titles/{id}"), &[], None).await;
@@ -302,6 +306,13 @@ async fn title_for(service: &Service, arguments: &Value) -> Result<Value, String
 
 async fn answered(handed: &Handed, service: &Service) -> Result<Answer, String> {
   use reqwest::Method;
+
+  // Whom the call acts for is asked before anything else, so no route is reached for nobody (`ground`).
+  let acting = ground::Acting::of(&handed.session).await?;
+  let service = &Reach {
+    service,
+    account: &acting.account,
+  };
 
   let arguments = &handed.arguments;
   match entry_name(&handed.entry) {
@@ -358,7 +369,7 @@ async fn answered(handed: &Handed, service: &Service) -> Result<Answer, String> 
       let path = text(arguments, "path").ok_or("path is the local video file")?;
       // The video is opened beneath the caller's own ground before anything is asked of the service, so a path
       // beyond it neither makes a title nor reaches the service (`ground`).
-      let video = ground::Ground::of(&handed.session).await?.handed(path)?;
+      let video = acting.ground()?.handed(path)?;
       let title = title_for(service, arguments).await?;
       let id = title["id"].as_i64().ok_or("the title has no id")?;
       let mut body = json!({ "path": video });
@@ -463,7 +474,7 @@ async fn answered(handed: &Handed, service: &Service) -> Result<Answer, String> 
       let path = text(arguments, "path").ok_or("path is the local subtitle file")?;
       // The subtitle file is opened beneath the caller's own ground before anything is asked of the service
       // (`ground`).
-      let subtitle = ground::Ground::of(&handed.session).await?.handed(path)?;
+      let subtitle = acting.ground()?.handed(path)?;
       let mut body = json!({ "path": subtitle });
       for field in ["language", "label"] {
         if let Some(value) = text(arguments, field) {
