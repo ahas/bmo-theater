@@ -32,6 +32,38 @@ async fn a_member_route_is_refused_while_the_account_service_does_not_answer() {
 }
 
 #[tokio::test]
+async fn a_folder_or_a_file_is_refused_while_the_agency_does_not_answer() {
+  let service = Service::start().await;
+  let home = scratch();
+  let file = home.join("filed.mp4");
+  std::fs::write(&file, b"not read").unwrap();
+  service.directory.ground(MEMBER_A, vec![home.clone()]);
+  let title = service.seed_title("mine", MEMBER_A, "Own").await;
+  service.directory.set_agency_down(true);
+  let (status, refused) = service
+    .member(
+      MEMBER_A,
+      Method::POST,
+      "/libraries",
+      Some(json!({ "path": home.to_string_lossy(), "realm": "mine" })),
+    )
+    .await;
+  assert_eq!((status, refused["code"].as_str()), (502, Some("access-unchecked")), "{refused}");
+  let (status, refused) = service
+    .ask(
+      Method::POST,
+      &format!("/titles/{title}/episodes"),
+      Some(crate::support::TOKEN),
+      &[("Owner-Key", MEMBER_A)],
+      Some(json!({ "path": file.to_string_lossy() })),
+    )
+    .await;
+  assert_eq!((status, refused["code"].as_str()), (502, Some("access-unchecked")), "{refused}");
+  service.stop().await;
+  let _ = std::fs::remove_dir_all(home);
+}
+
+#[tokio::test]
 async fn a_library_stands_only_inside_its_creators_own_ground() {
   let service = Service::start().await;
   let home = scratch();

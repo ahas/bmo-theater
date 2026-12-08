@@ -77,8 +77,8 @@ id = "migrate"
 phase = "before-flip"
 command = "bin/bmo-theater migrate"
 
-# Where the theater's tool finds the service and the account it acts for: the data root's env/theater.env, written
-# from the settings.
+# Where the theater's tool finds the service: the data root's env/theater.env, written from the settings; whom a
+# call acts for is the receiver's answer.
 [[deploy.step]]
 id = "tool-env"
 phase = "before-flip"

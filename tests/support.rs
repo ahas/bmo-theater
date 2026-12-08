@@ -185,6 +185,8 @@ pub struct Directory {
   absent: Arc<Mutex<BTreeSet<String>>>,
   /// Whether the account service answers 503 to every call, as one that is down.
   down: Arc<AtomicBool>,
+  /// Whether the agency answers 503, as one that is down.
+  agency_down: Arc<AtomicBool>,
 }
 
 impl Directory {
@@ -252,6 +254,11 @@ impl Directory {
   /// The account one the account service holds no user for.
   pub fn forget(&self, account: &str) {
     self.absent.lock().unwrap().insert(format!("user:{account}"));
+  }
+
+  /// The agency down, or answering again.
+  pub fn set_agency_down(&self, down: bool) {
+    self.agency_down.store(down, Ordering::SeqCst);
   }
 
   /// The account service down, or answering again.
@@ -350,6 +357,9 @@ impl Directory {
       }
     }
     async fn ground(State(directory): State<Directory>, Route(account): Route<String>) -> Response {
+      if directory.agency_down.load(Ordering::SeqCst) {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+      }
       let folders = directory.grounds.lock().unwrap().get(&account).cloned().unwrap_or_default();
       Json(json!({ "account": account, "folders": folders })).into_response()
     }
