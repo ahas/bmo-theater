@@ -43,7 +43,7 @@ file = "env/theater-console.token"
 name = "bmo_theater"
 
 # The release's settings.local.toml. The file root stands under the data root; a share link's url stands under the
-# console's share screen at its public address; a person's own ground is asked of the agency.
+# console's share screen at its public address.
 [[settings]]
 file = "env/theater.toml"
 text = """
@@ -67,10 +67,15 @@ ffprobe = "ffprobe"
 
 [share]
 address = "{{input.web.public-address}}theater/share"
+"""
 
-[agency]
-address = "http://127.0.0.1:{{port.agency.control}}"
-token = "{{token.agency.control}}"
+# The agency's road, asked for a person's own ground: a file of its own, so an install made before the theater asked
+# the agency gains it as well.
+[[settings]]
+file = "env/theater-agency.env"
+text = """
+AGENCY_ADDRESS=http://127.0.0.1:{{port.agency.control}}
+AGENCY_TOKEN={{token.agency.control}}
 """
 
 [[line]]

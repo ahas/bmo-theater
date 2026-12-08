@@ -125,7 +125,18 @@ pub async fn receive(app: &App, request: Request) -> Answer<Handed> {
 }
 
 /// A path on the service's own host checked as an absolute file it reads, or `not-a-file`.
-pub async fn local_file(path: &str) -> Answer<PathBuf> {
+/// A file on the service's own host, read for the account a call acts for: only one inside that account's own
+/// ground, as the agency answers it, and asked before the file is looked at, so nothing outside it is told.
+pub async fn grounded_file(app: &App, account: &str, path: &str) -> Answer<PathBuf> {
+  if !Path::new(path).is_absolute() || !app.within_ground(account, Path::new(path)).await? {
+    return Err(ApiError::forbidden(format!(
+      "{path} stands outside the account's own ground: its home and the work folders of its agents."
+    )));
+  }
+  local_file(path).await
+}
+
+async fn local_file(path: &str) -> Answer<PathBuf> {
   let path = Path::new(path);
   let readable = path.is_absolute()
     && tokio::fs::metadata(path).await.is_ok_and(|metadata| metadata.is_file())

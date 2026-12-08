@@ -267,6 +267,7 @@ dependencies = [
  "bmo-console-face",
  "clap",
  "config",
+ "dotenvy",
  "encoding_rs",
  "futures-util",
  "rand 0.9.5",
@@ -2572,6 +2573,7 @@ version = "0.0.0"
 dependencies = [
  "axum",
  "bmo-app-transport",
+ "dotenvy",
  "reqwest",
  "serde",
  "serde_json",

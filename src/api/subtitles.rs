@@ -6,7 +6,7 @@ use axum::http::{HeaderMap, HeaderValue, header};
 use axum::response::{IntoResponse, Json, Response};
 use sqlx::Row;
 
-use super::uploads::{Handed, local_file, receive, text_field};
+use super::uploads::{Handed, grounded_file, receive, text_field};
 use super::{Answer, Shared, body, created, episodes, id_of, no_content};
 use crate::app::{App, remove_folder};
 use crate::burns::original_name;
@@ -65,13 +65,13 @@ pub async fn add(
       (bytes, file_name, text_field(&fields, "language"), text_field(&fields, "label"), format)
     }
     Handed::Json(given) => {
-      // A path is added by the service's own credential alone: the tool opens it beneath the caller's own
-      // ground before it is handed here (`docs/api.md`, 「The tool」).
+      // A path is added by the service's own credential alone, and only one inside the acting account's own
+      // ground, as the agency answers it (`docs/api.md`, 「The tool」).
       if !caller.service {
         return Err(ApiError::forbidden("Only the service's credential adds a subtitle by its path."));
       }
       let given: SubtitleByPath = body(&given)?;
-      let path = local_file(&given.path).await?;
+      let path = grounded_file(&app, caller.account()?, &given.path).await?;
       (
         tokio::fs::read(&path).await?,
         super::uploads::file_name_of(&given.path),

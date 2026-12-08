@@ -7,6 +7,9 @@ use serde_json::json;
 
 use crate::support::{COMPANY, MEMBER_A, MEMBER_B, Service, scratch};
 
+/// An account the account service holds no user for.
+const GONE: &str = "9";
+
 #[tokio::test]
 async fn a_member_route_is_refused_while_the_account_service_does_not_answer() {
   let service = Service::start().await;
@@ -149,6 +152,16 @@ async fn the_start_writes_the_relations_rows_made_before_carry() {
     .execute(&service.pool)
     .await
     .unwrap();
+  // An account the account service holds no user for: its row stays unowned, unmarked, and is tried again.
+  service.directory.forget(GONE);
+  let gone: i64 = sqlx::query_scalar(
+    "INSERT INTO playlists (realm, owner, creator, name, created_at, changed_at) \
+     VALUES ('mine', $1, $1, 'Left', 1, 1) RETURNING id",
+  )
+  .bind(GONE)
+  .fetch_one(&service.pool)
+  .await
+  .unwrap();
   sqlx::query(
     "INSERT INTO grants (episode_id, account, permission, grantor, granted_at) VALUES ($1, $2, 'read', $3, 1)",
   )
@@ -196,5 +209,16 @@ async fn the_start_writes_the_relations_rows_made_before_carry() {
   );
   let (status, _) = service.member(MEMBER_A, Method::GET, &format!("/titles/{traceless}"), None).await;
   assert_eq!(status, 404, "and stays out of everyone's reach");
+  let gone = format!("theater/playlist:{gone}");
+  assert!(
+    service.directory.on(&gone).is_empty(),
+    "an account the account service does not hold owns nothing"
+  );
+  let marked: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM relation_marks WHERE mark = $1)")
+    .bind(&gone)
+    .fetch_one(&service.pool)
+    .await
+    .unwrap();
+  assert!(!marked, "and its row is asked again at the next start");
   service.stop().await;
 }

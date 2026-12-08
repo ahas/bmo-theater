@@ -210,6 +210,22 @@ async fn a_library_is_scanned_streamed_rescanned_and_burned() {
     .await;
   assert_eq!(status, 201, "{subtitle}");
   assert_eq!(subtitle["cueCount"], 1);
+  let elsewhere = scratch().join("pilot.srt");
+  std::fs::write(&elsewhere, "1\n00:00:00,000 --> 00:00:00,900\nHello\n").unwrap();
+  let (status, refused) = service
+    .ask(
+      Method::POST,
+      &format!("/episodes/{episode}/subtitles"),
+      Some(crate::support::TOKEN),
+      &[("Owner-Key", MEMBER_A)],
+      Some(json!({ "path": elsewhere.to_string_lossy() })),
+    )
+    .await;
+  assert_eq!(
+    (status, refused["code"].as_str()),
+    (403, Some("forbidden")),
+    "outside its ground: {refused}"
+  );
   let subtitle_id = subtitle["id"].as_i64().unwrap();
   let (status, vtt) = service
     .member(MEMBER_A, Method::GET, &format!("/subtitles/{subtitle_id}.vtt"), None)
@@ -313,6 +329,22 @@ async fn a_video_is_filed_by_upload_and_by_path() {
     .await;
   assert_eq!((status, refused["code"].as_str()), (403, Some("forbidden")));
   let headers = [("Owner-Key", "2")];
+  // The service's credential files a path only inside the acting account's own ground.
+  let (status, refused) = service
+    .ask(
+      Method::POST,
+      &format!("/titles/{title}/episodes"),
+      Some(crate::support::TOKEN),
+      &headers,
+      Some(json!({ "path": video.to_string_lossy() })),
+    )
+    .await;
+  assert_eq!(
+    (status, refused["code"].as_str()),
+    (403, Some("forbidden")),
+    "outside its ground: {refused}"
+  );
+  service.directory.ground("2", vec![folder.clone()]);
   let (status, by_path) = service
     .ask(
       Method::POST,
@@ -366,6 +398,7 @@ async fn a_posters_size_is_read_as_it_is_taken_and_as_the_service_starts() {
     .member("2", Method::POST, "/titles", Some(json!({ "realm": "mine", "name": "Reports" })))
     .await;
   let title = title["id"].as_i64().unwrap();
+  service.directory.ground("2", vec![folder.clone()]);
   let headers = [("Owner-Key", "2")];
   let (status, filed) = service
     .ask(

@@ -10,7 +10,7 @@ use axum::http::HeaderMap;
 use axum::response::{Json, Response};
 use sqlx::Row;
 
-use super::uploads::{Handed, copy_in, local_file, number_field, receive, text_field};
+use super::uploads::{Handed, copy_in, grounded_file, number_field, receive, text_field};
 use super::{Answer, Shared, body, bounds, created, id_of, no_content, one_line, paged, query, titles};
 use crate::app::{App, remove_file, remove_folder};
 use crate::burns::{self, file_into};
@@ -97,13 +97,13 @@ pub async fn file(
       (file, file_name, filing)
     }
     Handed::Json(bytes) => {
-      // A path is filed by the service's own credential alone: the tool opens it beneath the caller's own
-      // ground before it is handed here (`docs/api.md`, 「The tool」), and a console call files by bytes.
+      // A path is filed by the service's own credential alone, and only one inside the acting account's own
+      // ground, as the agency answers it (`docs/api.md`, 「The tool」). and a console call files by bytes.
       if !caller.service {
         return Err(ApiError::forbidden("Only the service's credential files a video by its path."));
       }
       let given: FiledByPath = body(&bytes)?;
-      let path = local_file(&given.path).await?;
+      let path = grounded_file(&app, caller.account()?, &given.path).await?;
       let file_name = super::uploads::file_name_of(&given.path);
       if video_type(names::extension(&file_name)).is_none() {
         return Err(not_a_video(&file_name));

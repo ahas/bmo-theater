@@ -231,7 +231,7 @@ pub struct Library {
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct NewLibrary {
-  /// An absolute folder the service reads, outside its file root.
+  /// An absolute folder the service reads inside the creator's own ground, outside its file root.
   pub path: String,
   pub realm: Realm,
   /// Its own title's name; the show name most of its folder's files share, else the folder's, where none.
@@ -394,7 +394,7 @@ pub struct Episode {
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct FiledByPath {
-  /// An absolute file the service reads, copied into its file root.
+  /// An absolute file the service reads inside the acting account's own ground, copied into its file root.
   pub path: String,
   #[serde(default)]
   pub name: Option<String>,
@@ -498,6 +498,7 @@ pub struct Subtitle {
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SubtitleByPath {
+  /// An absolute file the service reads inside the acting account's own ground.
   pub path: String,
   #[serde(default)]
   pub language: Option<String>,

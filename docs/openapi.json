@@ -363,7 +363,7 @@
             ]
           },
           "path": {
-            "description": "An absolute file the service reads, copied into its file root.",
+            "description": "An absolute file the service reads inside the acting account's own ground, copied into its file root.",
             "type": "string"
           },
           "season": {
@@ -582,7 +582,7 @@
             ]
           },
           "path": {
-            "description": "An absolute folder the service reads, outside its file root.",
+            "description": "An absolute folder the service reads inside the creator's own ground, outside its file root.",
             "type": "string"
           },
           "realm": {
@@ -1446,6 +1446,7 @@
             ]
           },
           "path": {
+            "description": "An absolute file the service reads inside the acting account's own ground.",
             "type": "string"
           }
         },

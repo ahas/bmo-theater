@@ -9,6 +9,7 @@ pub mod burns;
 pub mod caller;
 pub mod console;
 pub mod db;
+pub mod env_file;
 pub mod error;
 pub mod events;
 pub mod media;

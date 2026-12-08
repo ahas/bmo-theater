@@ -15,7 +15,8 @@ one of two:
 
 - **The service token** (`[server] token`), the tool's and any program's. It names the account it acts for
   with the `Owner-Key` header, as the console does, and reaches nothing more than that account does; a member
-  route called with no `Owner-Key` is refused 422 `no-account`. Only it files a video or a subtitle by path.
+  route called with no `Owner-Key` is refused 422 `no-account`. Only it files a video or a subtitle by path, and
+  only a file inside that account's own ground (「Libraries」).
 - **The console credential** (`[console] token`), with the `Owner-Key` the console sets on every call it
   relays, the signed-in account's key. A console call with no `Owner-Key` (or one longer than 200 characters)
   is 403 `forbidden`, but for the share reads, which take the credential alone (「Share links」). Where a face
@@ -128,7 +129,8 @@ The list's `order` is one of:
   is set on their size.
 - JSON `{path, name?, label?, season?, number?}`: `path` an absolute file the service can read on its own
   host, which it copies into the file root. The service token alone files by path, for the account its
-  `Owner-Key` names; a console call is refused 403 `forbidden`.
+  `Owner-Key` names, and only a file inside that account's own ground, as the agency answers it; a path beyond
+  it, or a console call, is refused 403 `forbidden`.
 
 The episode takes the file's name, its media type by its extension and its size, is read with ffprobe and
 given a poster frame. `name` defaults to the file's name without its extension. A file whose extension is
@@ -193,7 +195,8 @@ empty), `format` (`srt`, `ass`, `smi` or `vtt`), `fileName`, `cueCount`, `creato
 
 Adding one takes `multipart/form-data` (the part `file`, the subtitle under its file name, and the optional
 text parts `language`, `label` and `format`) or JSON `{path, language?, label?, format?}`, `path` a file the
-service can read on its own host (the service token alone). `format` defaults to the file's extension. A
+service can read on its own host inside the acting account's own ground (the service token alone; beyond it
+403 `forbidden`). `format` defaults to the file's extension. A
 format outside the four is 422 `unknown-format`; a file that converts to no cue is 422 `no-cues`. Every account
 that reads the episode adds subtitles to it, owning what it adds; deleting one is its editors' and the title's.
 
@@ -458,8 +461,9 @@ and with no clock bound; a call either does not answer is refused 502 `access-un
   environment, else of the data root's `env/web.env`: `POST /relations/check` and `/relations/checks` to judge
   a call, `PUT` and `DELETE /relations` to write and take back an owner or a grant, and `GET /users/{id}/unit`
   for the company an account stands in.
-- **The agency** (`[agency] address`, `[agency] token`): `GET /person-ground/{account}`, the folders that are an
-  account's own, which a library's folder must stand inside.
+- **The agency** (`[agency] address`, `[agency] token`, else `AGENCY_ADDRESS` and `AGENCY_TOKEN` of the data
+  root's `env/theater-agency.env`, which the theater's install writes): `GET /person-ground/{account}`, the folders
+  that are an account's own, which a library's folder and a file filed by path must stand inside.
 
 It runs two commands, each named by the settings (`[media] ffprobe` and
 `[media] ffmpeg`), each waited on however long it takes:
@@ -528,4 +532,4 @@ the environment.
 | `files` | `root` | the file root (docs/design.md, 「The file root」); made where it does not stand |
 | `media` | `ffmpeg`, `ffprobe` | the commands run (「Calls the theater makes」) |
 | `share` | `address` | the address a link's `url` stands under, the console's share screen; empty, a link has no `url` and no share head |
-| `agency` | `address`, `token` | the agency's control address and token, asked for an account's own ground |
+| `agency` | `address`, `token` | the agency's control address and token, asked for an account's own ground; empty, read from the data root's `env/theater-agency.env` |

@@ -352,7 +352,9 @@ and the room is sent a share link rather than the file. A work is one video the 
 stands on a title, the shelf that holds it, and may also stand in playlists. A move puts it under another
 title or into a playlist and never deletes anything; a delete is its own call, and a library's episode is
 neither moved nor deleted on its own. Each call acts for the account the receiver answers for the turn, and
-the account service's relations decide what it may read, change or delete.
+the account service's relations decide what it may read, change or delete. A file it names by path is opened
+only inside that account's own ground, by the tool beneath the receiver's folders and again by the service
+against the agency's answer.
 
 ## Out of scope
 

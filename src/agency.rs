@@ -2,12 +2,18 @@
 //! folders on this machine that are theirs — their home and the work folder of every agent they own. A library
 //! is registered only inside it (`docs/api.md`, 「Libraries」).
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
+use crate::env_file;
 use crate::error::ApiError;
 use crate::settings;
+
+/// The env file under the data root the theater's install writes the agency's road into, and its variables.
+pub const ENV_FILE: &str = "env/theater-agency.env";
+const ADDRESS_VARIABLE: &str = "AGENCY_ADDRESS";
+const TOKEN_VARIABLE: &str = "AGENCY_TOKEN";
 
 /// The agency's control road.
 #[derive(Clone, Debug)]
@@ -18,9 +24,18 @@ pub struct Agency {
 }
 
 impl Agency {
-  pub fn new(named: &settings::Agency) -> Self {
-    let address = named.address.trim().trim_end_matches('/').to_owned();
-    let token = named.token.trim().to_owned();
+  /// The agency as the settings' `[agency]` names it, else as the env file under the data root does: an install
+  /// made before the theater asked the agency gains the file, never a table in its settings file.
+  pub fn new(named: &settings::Agency, data_root: &Path) -> Self {
+    let file = env_file::read(&data_root.join(ENV_FILE));
+    let either = |set: &str, variable: &str| {
+      Some(set.trim().to_owned())
+        .filter(|value| !value.is_empty())
+        .or_else(|| file.get(variable).map(|value| value.trim().to_owned()))
+        .unwrap_or_default()
+    };
+    let address = either(&named.address, ADDRESS_VARIABLE).trim_end_matches('/').to_owned();
+    let token = either(&named.token, TOKEN_VARIABLE);
     let client = (!address.is_empty() && !token.is_empty())
       .then(|| bmo_app_transport::apply(reqwest::Client::builder(), &address).build().ok())
       .flatten();

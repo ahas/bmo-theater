@@ -125,15 +125,10 @@ pub fn data_root(session: &Session) -> PathBuf {
     .unwrap_or_else(|| PathBuf::from("/nonexistent"))
 }
 
+/// An env file's variables; none where it does not stand or does not read.
 pub(crate) fn env_file(path: &Path) -> BTreeMap<String, String> {
-  std::fs::read_to_string(path)
-    .map(|text| {
-      text
-        .lines()
-        .filter_map(|line| line.split_once('='))
-        .map(|(key, value)| (key.trim().to_owned(), value.trim().to_owned()))
-        .collect()
-    })
+  dotenvy::from_path_iter(path)
+    .map(|lines| lines.filter_map(Result::ok).collect())
     .unwrap_or_default()
 }
 

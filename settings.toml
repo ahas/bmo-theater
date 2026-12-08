@@ -38,6 +38,7 @@ address = ""
 
 [agency]
 # The agency's control address and token, asked for a person's own ground, the folders a library of theirs may
-# stand in (docs/api.md, 「Libraries」); empty, no library is registered.
+# stand in (docs/api.md, 「Libraries」); empty, the data root's env/theater-agency.env names them, and where it
+# names none no library is registered.
 address = ""
 token = ""

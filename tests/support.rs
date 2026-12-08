@@ -181,6 +181,8 @@ pub struct Directory {
   companies: Arc<Mutex<BTreeMap<String, i64>>>,
   superusers: Arc<Mutex<BTreeSet<String>>>,
   grounds: Arc<Mutex<BTreeMap<String, Vec<PathBuf>>>>,
+  /// The subjects it holds no user or unit for, whose writes it answers 404.
+  absent: Arc<Mutex<BTreeSet<String>>>,
   /// Whether the account service answers 503 to every call, as one that is down.
   down: Arc<AtomicBool>,
 }
@@ -247,6 +249,11 @@ impl Directory {
     self.grounds.lock().unwrap().insert(account.to_owned(), folders);
   }
 
+  /// The account one the account service holds no user for.
+  pub fn forget(&self, account: &str) {
+    self.absent.lock().unwrap().insert(format!("user:{account}"));
+  }
+
   /// The account service down, or answering again.
   pub fn set_down(&self, down: bool) {
     self.down.store(down, Ordering::SeqCst);
@@ -311,7 +318,11 @@ impl Directory {
       if let Some(refused) = directory.refused(&headers) {
         return refused;
       }
-      directory.held.lock().unwrap().insert(Directory::tuple(&body));
+      let tuple = Directory::tuple(&body);
+      if directory.absent.lock().unwrap().contains(&tuple.0) {
+        return (StatusCode::NOT_FOUND, Json(json!({ "error": "no such subject" }))).into_response();
+      }
+      directory.held.lock().unwrap().insert(tuple);
       Json(json!({})).into_response()
     }
     async fn remove(
@@ -420,7 +431,7 @@ impl Service {
       std::fs::write(dist.join("layer.json"), layer.to_string()).unwrap();
     }
     // The account service is named in the web unit's env file under the test's own data root, the agency in the
-    // settings; both stand in this process.
+    // theater's own, as a live install names them; both stand in this process.
     // Both members stand in one company, so the organization's members are each one's to read.
     let directory = Directory::default();
     directory.place(MEMBER_A, COMPANY);
@@ -432,9 +443,12 @@ impl Service {
       format!("WEB_ADDRESS={reached}\nWEB_TOKEN={STAND_IN_TOKEN}\n"),
     )
     .unwrap();
+    std::fs::write(
+      folder.join("env/theater-agency.env"),
+      format!("AGENCY_ADDRESS={reached}\nAGENCY_TOKEN={STAND_IN_TOKEN}\n"),
+    )
+    .unwrap();
     let mut settings = Settings::read(&folder, Some(Default::default())).unwrap();
-    settings.agency.address = reached;
-    settings.agency.token = STAND_IN_TOKEN.into();
     settings.server.token = TOKEN.into();
     settings.console.token = CONSOLE.into();
     settings.console.folder = folder.join("bundle");

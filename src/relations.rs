@@ -4,12 +4,12 @@
 //! answer for `viewer`, who may change it its answer for `editor`. The theater keeps no permission rule of its
 //! own, and a check the store does not answer refuses the call rather than a rule standing in for it.
 
-use std::collections::BTreeMap;
 use std::path::Path;
 
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
+use crate::env_file;
 use crate::error::ApiError;
 
 /// The variables naming the account service's base address and its bearer token, and the env file under the
@@ -34,7 +34,7 @@ impl AccountService {
   /// The account service as the data root names it: each variable stands first in the process's own
   /// environment, else in the web unit's env file under the data root.
   pub fn read(data_root: &Path) -> Self {
-    let file = env_file(&data_root.join(ENV_FILE));
+    let file = env_file::read(&data_root.join(ENV_FILE));
     let named = |name: &str| {
       std::env::var(name)
         .ok()
@@ -53,20 +53,6 @@ impl AccountService {
   pub fn named(&self) -> bool {
     !self.address.is_empty() && !self.token.is_empty()
   }
-}
-
-/// An env file's `NAME=value` lines.
-fn env_file(path: &Path) -> BTreeMap<String, String> {
-  std::fs::read_to_string(path)
-    .unwrap_or_default()
-    .lines()
-    .filter(|line| !line.trim_start().starts_with('#'))
-    .filter_map(|line| {
-      let (name, value) = line.split_once('=')?;
-
-      Some((name.trim().to_owned(), value.trim().trim_matches('"').to_owned()))
-    })
-    .collect()
 }
 
 /// One relation: who, which, on what.
