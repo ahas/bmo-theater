@@ -22,7 +22,6 @@ async fn add_subtitle(service: &Service, account: &str, episode: i64) -> i64 {
     .post(format!("{}/episodes/{episode}/subtitles", service.address))
     .bearer_auth(CONSOLE)
     .header("Owner-Key", account)
-    .header("Owner-Role", "member")
     .header("Content-Type", format!("multipart/form-data; boundary={boundary}"))
     .body(form)
     .send()
@@ -88,7 +87,7 @@ async fn a_granted_episode_is_watched_by_its_account_alone_until_the_grant_ends(
       Method::GET,
       &format!("/episodes/{episode}/stream"),
       Some(CONSOLE),
-      &[("Owner-Key", MEMBER_B), ("Owner-Role", "member"), ("Range", "bytes=0-9")],
+      &[("Owner-Key", MEMBER_B), ("Range", "bytes=0-9")],
       None,
     )
     .await;
@@ -174,6 +173,9 @@ async fn grants_are_made_by_whoever_changes_the_episode_and_named_by_account_key
     .execute(&service.pool)
     .await
     .unwrap();
+  service
+    .directory
+    .grant(&format!("user:{MEMBER_A}"), "owner", &format!("theater/title:{team}"));
   let episode = service.seed_episode(team, 1, 60_000, 1000).await;
   let grants = format!("/episodes/{episode}/grants");
 
@@ -195,8 +197,16 @@ async fn grants_are_made_by_whoever_changes_the_episode_and_named_by_account_key
     assert_eq!((status, refused["code"].as_str()), (400, Some("bad-request")), "{body}");
   }
 
+  // An account every relation is answered for grants as the creator does.
+  let office = "9";
+  service.directory.crown(office);
   let (status, made) = service
-    .admin(Method::POST, &grants, Some(json!({ "users": [STRANGER], "permission": "edit" })))
+    .member(
+      office,
+      Method::POST,
+      &grants,
+      Some(json!({ "users": [STRANGER], "permission": "edit" })),
+    )
     .await;
   assert_eq!((status, made["items"][0]["permission"].as_str()), (200, Some("edit")));
   let (status, made) = service

@@ -24,15 +24,16 @@ impl Agency {
     let client = (!address.is_empty() && !token.is_empty())
       .then(|| bmo_app_transport::apply(reqwest::Client::builder(), &address).build().ok())
       .flatten();
-    Self { address, token, client }
+    Self {
+      address,
+      token,
+      client,
+    }
   }
 
   /// The folders that are the account's own ground, as the agency answers them. No clock bounds the call.
   pub async fn ground(&self, account: &str) -> Result<Vec<PathBuf>, ApiError> {
-    let client = self
-      .client
-      .as_ref()
-      .ok_or_else(|| unanswered("no agency is named in the settings"))?;
+    let client = self.client.as_ref().ok_or_else(|| unanswered("no agency is named in the settings"))?;
     let url = format!("{}/person-ground/{account}", self.address);
     let answer = client
       .get(&url)

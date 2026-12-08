@@ -6,9 +6,9 @@ use serde_json::Value;
 
 use crate::support::{MEMBER_A, Service, ids};
 
-/// A title of `owner`'s own realm seeded straight into the tables, made at `created_at`.
+/// A title of `owner`'s own realm seeded straight into the tables, made at `created_at`, owned by `owner`.
 async fn title_made_at(service: &Service, owner: &str, name: &str, created_at: i64) -> i64 {
-  sqlx::query_scalar(
+  let id: i64 = sqlx::query_scalar(
     "INSERT INTO titles (realm, owner, creator, name, kind, created_at, changed_at) \
      VALUES ('mine', $1, $1, $2, 'show', $3, $3) RETURNING id",
   )
@@ -17,7 +17,11 @@ async fn title_made_at(service: &Service, owner: &str, name: &str, created_at: i
   .bind(created_at)
   .fetch_one(&service.pool)
   .await
-  .unwrap()
+  .unwrap();
+  service
+    .directory
+    .grant(&format!("user:{owner}"), "owner", &format!("theater/title:{id}"));
+  id
 }
 
 async fn listed(service: &Service, query: &str) -> Value {
@@ -76,16 +80,9 @@ async fn titles_stand_in_each_order_and_page_on_after_one() {
   let rest = listed(&service, &format!("order=watched&limit=1&after={cherry}")).await;
   assert_eq!(ids(&rest), [apple]);
 
-  // The service token naming no account reads the organization's titles, ordered as `added`.
-  let organization = sqlx::query_scalar::<_, i64>(
-    "INSERT INTO titles (realm, owner, creator, name, kind, created_at, changed_at) \
-     VALUES ('organization', '', '', 'Team', 'clip', 50, 50) RETURNING id",
-  )
-  .fetch_one(&service.pool)
-  .await
-  .unwrap();
+  // The service token naming no account reads nothing, whatever the order.
   let (status, unnamed) = service.service(Method::GET, "/titles?order=watched", None).await;
-  assert_eq!((status, ids(&unnamed)), (200, vec![organization]));
+  assert_eq!((status, unnamed["code"].as_str()), (422, Some("no-account")));
 
   let (status, refused) = service.member(MEMBER_A, Method::GET, "/titles?order=newest", None).await;
   assert_eq!((status, refused["code"].as_str()), (400, Some("bad-request")));

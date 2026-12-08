@@ -17,8 +17,8 @@ use crate::console;
 use crate::error::ApiError;
 use crate::store::{self, Stored, share_of};
 use crate::wire::{
-  Episode, HeadQuery, NewShare, Page, Playlist, Share, ShareDeleted, ShareHead, SharesQuery, Subtitle,
-  Realm, TitleKind, now_ms,
+  Episode, HeadQuery, NewShare, Page, Playlist, Realm, Share, ShareDeleted, ShareHead, SharesQuery,
+  Subtitle, TitleKind, now_ms,
 };
 
 /// How many letters and digits a token holds.
@@ -141,7 +141,9 @@ pub async fn list(
 async fn named(app: &App, caller: &Caller, new: &NewShare) -> Answer<Standing> {
   match (new.episode_id, new.playlist_id) {
     (Some(episode), None) => Ok(episodes::readable(app, caller, &episode.to_string()).await?.standing),
-    (None, Some(playlist)) => Ok(app.read(caller, store::playlist(&app.pool, playlist).await?, "playlist").await?.1),
+    (None, Some(playlist)) => {
+      Ok(app.read(caller, store::playlist(&app.pool, playlist).await?, "playlist").await?.1)
+    }
     _ => Err(ApiError::bad_request("A link names an episodeId or a playlistId, one of the two.")),
   }
 }
@@ -189,7 +191,10 @@ pub async fn create(State(app): Shared, headers: HeaderMap, bytes: Bytes) -> Ans
     object: share_object(&token),
   };
   if let Err(why) = app.own(&own).await {
-    sqlx::query("DELETE FROM shares WHERE token = $1").bind(&token).execute(&app.pool).await?;
+    sqlx::query("DELETE FROM shares WHERE token = $1")
+      .bind(&token)
+      .execute(&app.pool)
+      .await?;
     return Err(why);
   }
   app.publish("share.created", &share, &standing);

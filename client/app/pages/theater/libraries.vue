@@ -1,8 +1,7 @@
 <template>
   <!-- The libraries (`docs/api.md`, 「Libraries」): each registered folder with what its last scan found, a scan
-       asked for again, a rename and its removal; a folder registered from here. The screen stands for every
-       reader of the realm; what the service answers is the service's own — the acts on a library are a platform
-       administrator's, by the account service's answer, and its refusal surfaces here as any other. -->
+       asked for again, a rename and its removal; a folder of the reader's own ground registered from here. Who may
+       act on a library is the account service's answer, and a refusal surfaces here as any other. -->
   <TheaterFrame id="theater-libraries" nav :actions="actions">
     <template #create="{ cell }">
       <CreateButton :class="cell" :label="$t('theater.action.register_library')" @click="registering = true" />

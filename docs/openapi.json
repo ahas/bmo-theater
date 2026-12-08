@@ -1671,7 +1671,7 @@
     },
     "securitySchemes": {
       "bearer": {
-        "description": "The service token (naming its account with Owner-Key), or the console's credential with Owner-Key and Owner-Role; the console's reaches each operation as its x-console says.",
+        "description": "The service token (naming its account with Owner-Key), or the console's credential with Owner-Key; the console's reaches each operation as its x-console says. A standing beyond the realm is the account service's answer for the account named, never a header the call carries.",
         "scheme": "bearer",
         "type": "http"
       }
@@ -1739,6 +1739,26 @@
               }
             },
             "description": "`not-found`: nothing stands at the key the path names"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`access-unchecked`: a standing the account service answers could not be read, so nothing is allowed on it"
           }
         },
         "summary": "One burn.",
@@ -1748,7 +1768,9 @@
         "x-codes": [
           "unauthorized",
           "forbidden",
-          "not-found"
+          "not-found",
+          "no-account",
+          "access-unchecked"
         ],
         "x-console": "screen"
       }
@@ -1811,6 +1833,26 @@
               }
             },
             "description": "`conflict`: the member does not take the change, or the key is taken"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`access-unchecked`: a standing the account service answers could not be read, so nothing is allowed on it"
           }
         },
         "summary": "Delete a clip and its file; a library's episode is refused.",
@@ -1821,7 +1863,9 @@
           "unauthorized",
           "forbidden",
           "not-found",
-          "conflict"
+          "conflict",
+          "no-account",
+          "access-unchecked"
         ],
         "x-console": "screen"
       },
@@ -1879,6 +1923,26 @@
               }
             },
             "description": "`not-found`: nothing stands at the key the path names"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`access-unchecked`: a standing the account service answers could not be read, so nothing is allowed on it"
           }
         },
         "summary": "One episode, with the caller's position.",
@@ -1888,7 +1952,9 @@
         "x-codes": [
           "unauthorized",
           "forbidden",
-          "not-found"
+          "not-found",
+          "no-account",
+          "access-unchecked"
         ],
         "x-console": "screen"
       },
@@ -1966,6 +2032,26 @@
               }
             },
             "description": "`not-found`: nothing stands at the key the path names"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`access-unchecked`: a standing the account service answers could not be read, so nothing is allowed on it"
           }
         },
         "summary": "Change the fields named of an episode.",
@@ -1976,7 +2062,9 @@
           "bad-request",
           "unauthorized",
           "forbidden",
-          "not-found"
+          "not-found",
+          "no-account",
+          "access-unchecked"
         ],
         "x-console": "screen"
       }
@@ -2072,6 +2160,26 @@
               }
             },
             "description": "`not-found`: nothing stands at the key the path names"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`access-unchecked`: a standing the account service answers could not be read, so nothing is allowed on it"
           }
         },
         "summary": "An episode's burns, newest first.",
@@ -2082,7 +2190,9 @@
           "bad-request",
           "unauthorized",
           "forbidden",
-          "not-found"
+          "not-found",
+          "no-account",
+          "access-unchecked"
         ],
         "x-console": "screen"
       },
@@ -2169,7 +2279,17 @@
                 }
               }
             },
-            "description": "`unknown-subtitle`: a burn naming a subtitle that is not the episode's"
+            "description": "`no-account`: a mine list or write, or a position, on a call that names no account\n`unknown-subtitle`: a burn naming a subtitle that is not the episode's"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`access-unchecked`: a standing the account service answers could not be read, so nothing is allowed on it"
           }
         },
         "summary": "Burn a subtitle into an episode, in the background.",
@@ -2181,7 +2301,9 @@
           "unauthorized",
           "forbidden",
           "not-found",
-          "unknown-subtitle"
+          "no-account",
+          "unknown-subtitle",
+          "access-unchecked"
         ],
         "x-console": "screen"
       }
@@ -2241,6 +2363,26 @@
               }
             },
             "description": "`not-found`: nothing stands at the key the path names"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`access-unchecked`: a standing the account service answers could not be read, so nothing is allowed on it"
           }
         },
         "summary": "Who an episode is granted to.",
@@ -2250,7 +2392,9 @@
         "x-codes": [
           "unauthorized",
           "forbidden",
-          "not-found"
+          "not-found",
+          "no-account",
+          "access-unchecked"
         ],
         "x-console": "screen"
       },
@@ -2328,6 +2472,26 @@
               }
             },
             "description": "`not-found`: nothing stands at the key the path names"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`access-unchecked`: a standing the account service answers could not be read, so nothing is allowed on it"
           }
         },
         "summary": "Grant an episode to one or more accounts; answers every grant of it.",
@@ -2338,7 +2502,9 @@
           "bad-request",
           "unauthorized",
           "forbidden",
-          "not-found"
+          "not-found",
+          "no-account",
+          "access-unchecked"
         ],
         "x-console": "screen"
       }
@@ -2400,6 +2566,26 @@
               }
             },
             "description": "`not-found`: nothing stands at the key the path names"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`access-unchecked`: a standing the account service answers could not be read, so nothing is allowed on it"
           }
         },
         "summary": "End a grant.",
@@ -2409,7 +2595,9 @@
         "x-codes": [
           "unauthorized",
           "forbidden",
-          "not-found"
+          "not-found",
+          "no-account",
+          "access-unchecked"
         ],
         "x-console": "screen"
       },
@@ -2496,6 +2684,26 @@
               }
             },
             "description": "`not-found`: nothing stands at the key the path names"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`access-unchecked`: a standing the account service answers could not be read, so nothing is allowed on it"
           }
         },
         "summary": "Set a grant's permission.",
@@ -2506,7 +2714,9 @@
           "bad-request",
           "unauthorized",
           "forbidden",
-          "not-found"
+          "not-found",
+          "no-account",
+          "access-unchecked"
         ],
         "x-console": "screen"
       }
@@ -2576,6 +2786,16 @@
               }
             },
             "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`access-unchecked`: a standing the account service answers could not be read, so nothing is allowed on it"
           }
         },
         "summary": "The caller's position in an episode.",
@@ -2586,7 +2806,8 @@
           "unauthorized",
           "forbidden",
           "not-found",
-          "no-account"
+          "no-account",
+          "access-unchecked"
         ],
         "x-console": "screen"
       },
@@ -2674,6 +2895,16 @@
               }
             },
             "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`access-unchecked`: a standing the account service answers could not be read, so nothing is allowed on it"
           }
         },
         "summary": "Set the caller's position in an episode.",
@@ -2685,7 +2916,8 @@
           "unauthorized",
           "forbidden",
           "not-found",
-          "no-account"
+          "no-account",
+          "access-unchecked"
         ],
         "x-console": "screen"
       }
@@ -2746,6 +2978,26 @@
               }
             },
             "description": "`not-found`: nothing stands at the key the path names"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`access-unchecked`: a standing the account service answers could not be read, so nothing is allowed on it"
           }
         },
         "summary": "The episode's poster frame.",
@@ -2755,7 +3007,9 @@
         "x-codes": [
           "unauthorized",
           "forbidden",
-          "not-found"
+          "not-found",
+          "no-account",
+          "access-unchecked"
         ],
         "x-console": "screen"
       }
@@ -2920,6 +3174,26 @@
           },
           "416": {
             "description": "The stretch starts past the end."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`access-unchecked`: a standing the account service answers could not be read, so nothing is allowed on it"
           }
         },
         "summary": "The episode's file as it stands, with HTTP ranges.",
@@ -2929,7 +3203,9 @@
         "x-codes": [
           "unauthorized",
           "forbidden",
-          "not-found"
+          "not-found",
+          "no-account",
+          "access-unchecked"
         ],
         "x-console": "screen"
       }
@@ -2989,6 +3265,26 @@
               }
             },
             "description": "`not-found`: nothing stands at the key the path names"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`access-unchecked`: a standing the account service answers could not be read, so nothing is allowed on it"
           }
         },
         "summary": "An episode's subtitles.",
@@ -2998,7 +3294,9 @@
         "x-codes": [
           "unauthorized",
           "forbidden",
-          "not-found"
+          "not-found",
+          "no-account",
+          "access-unchecked"
         ],
         "x-console": "screen"
       },
@@ -3108,7 +3406,17 @@
                 }
               }
             },
-            "description": "`not-a-file`: a path that is not an absolute file the service reads\n`unknown-format`: a subtitle format outside srt, ass, smi and vtt\n`no-cues`: a subtitle that converts to no cue"
+            "description": "`no-account`: a mine list or write, or a position, on a call that names no account\n`not-a-file`: a path that is not an absolute file the service reads\n`unknown-format`: a subtitle format outside srt, ass, smi and vtt\n`no-cues`: a subtitle that converts to no cue"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`access-unchecked`: a standing the account service answers could not be read, so nothing is allowed on it"
           }
         },
         "summary": "Add a subtitle: an upload, or a path on the service's host.",
@@ -3120,9 +3428,11 @@
           "unauthorized",
           "forbidden",
           "not-found",
+          "no-account",
           "not-a-file",
           "unknown-format",
-          "no-cues"
+          "no-cues",
+          "access-unchecked"
         ],
         "x-console": "screen"
       }
@@ -3242,6 +3552,26 @@
               }
             },
             "description": "`gone`: a share link whose time has passed, or a resume from before the events kept"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`access-unchecked`: a standing the account service answers could not be read, so nothing is allowed on it"
           }
         },
         "summary": "The events the theater publishes, as a server-sent stream, or a page to Accept: application/json.",
@@ -3252,7 +3582,9 @@
           "bad-request",
           "unauthorized",
           "forbidden",
-          "gone"
+          "gone",
+          "no-account",
+          "access-unchecked"
         ],
         "x-console": "screen"
       }
@@ -3395,6 +3727,16 @@
               }
             },
             "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`access-unchecked`: a standing the account service answers could not be read, so nothing is allowed on it"
           }
         },
         "summary": "The libraries the caller reads.",
@@ -3405,7 +3747,8 @@
           "bad-request",
           "unauthorized",
           "forbidden",
-          "no-account"
+          "no-account",
+          "access-unchecked"
         ],
         "x-console": "screen"
       },
@@ -3481,9 +3824,19 @@
               }
             },
             "description": "`no-account`: a mine list or write, or a position, on a call that names no account\n`not-a-folder`: a library's path that is not an absolute folder the service reads outside its file root"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`access-unchecked`: a standing the account service answers could not be read, so nothing is allowed on it"
           }
         },
-        "summary": "Register a folder as a library; its first scan starts. The administrator alone.",
+        "summary": "Register a folder of the caller's own ground, as the agency answers it, as a library; its first scan starts.",
         "tags": [
           "libraries"
         ],
@@ -3493,7 +3846,8 @@
           "forbidden",
           "conflict",
           "no-account",
-          "not-a-folder"
+          "not-a-folder",
+          "access-unchecked"
         ],
         "x-console": "screen"
       }
@@ -3546,16 +3900,38 @@
               }
             },
             "description": "`not-found`: nothing stands at the key the path names"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`access-unchecked`: a standing the account service answers could not be read, so nothing is allowed on it"
           }
         },
-        "summary": "Remove a library and everything indexed from it; its files stay. The administrator alone.",
+        "summary": "Remove a library and everything indexed from it; its files stay. Its editors', by the account service's answer.",
         "tags": [
           "libraries"
         ],
         "x-codes": [
           "unauthorized",
           "forbidden",
-          "not-found"
+          "not-found",
+          "no-account",
+          "access-unchecked"
         ],
         "x-console": "screen"
       },
@@ -3613,6 +3989,26 @@
               }
             },
             "description": "`not-found`: nothing stands at the key the path names"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`access-unchecked`: a standing the account service answers could not be read, so nothing is allowed on it"
           }
         },
         "summary": "One library.",
@@ -3622,7 +4018,9 @@
         "x-codes": [
           "unauthorized",
           "forbidden",
-          "not-found"
+          "not-found",
+          "no-account",
+          "access-unchecked"
         ],
         "x-console": "screen"
       },
@@ -3700,9 +4098,29 @@
               }
             },
             "description": "`not-found`: nothing stands at the key the path names"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`access-unchecked`: a standing the account service answers could not be read, so nothing is allowed on it"
           }
         },
-        "summary": "Rename a library. The administrator alone.",
+        "summary": "Rename a library. Its editors', by the account service's answer.",
         "tags": [
           "libraries"
         ],
@@ -3710,7 +4128,9 @@
           "bad-request",
           "unauthorized",
           "forbidden",
-          "not-found"
+          "not-found",
+          "no-account",
+          "access-unchecked"
         ],
         "x-console": "screen"
       }
@@ -3806,6 +4226,26 @@
               }
             },
             "description": "`not-found`: nothing stands at the key the path names"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`access-unchecked`: a standing the account service answers could not be read, so nothing is allowed on it"
           }
         },
         "summary": "A library's scans, newest first.",
@@ -3816,7 +4256,9 @@
           "bad-request",
           "unauthorized",
           "forbidden",
-          "not-found"
+          "not-found",
+          "no-account",
+          "access-unchecked"
         ],
         "x-console": "screen"
       },
@@ -3884,16 +4326,38 @@
               }
             },
             "description": "`not-found`: nothing stands at the key the path names"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`access-unchecked`: a standing the account service answers could not be read, so nothing is allowed on it"
           }
         },
-        "summary": "Start a scan of a library, or answer the one running. The administrator alone.",
+        "summary": "Start a scan of a library, or answer the one running. Its editors', by the account service's answer.",
         "tags": [
           "libraries"
         ],
         "x-codes": [
           "unauthorized",
           "forbidden",
-          "not-found"
+          "not-found",
+          "no-account",
+          "access-unchecked"
         ],
         "x-console": "screen"
       }
@@ -4001,6 +4465,16 @@
               }
             },
             "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`access-unchecked`: a standing the account service answers could not be read, so nothing is allowed on it"
           }
         },
         "summary": "The caller's next up: for each show it played within thirty days, the episode to go on with, not yet started.",
@@ -4011,7 +4485,8 @@
           "bad-request",
           "unauthorized",
           "forbidden",
-          "no-account"
+          "no-account",
+          "access-unchecked"
         ],
         "x-console": "screen"
       }
@@ -4119,6 +4594,16 @@
               }
             },
             "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`access-unchecked`: a standing the account service answers could not be read, so nothing is allowed on it"
           }
         },
         "summary": "The playlists the caller reads.",
@@ -4129,7 +4614,8 @@
           "bad-request",
           "unauthorized",
           "forbidden",
-          "no-account"
+          "no-account",
+          "access-unchecked"
         ],
         "x-console": "screen"
       },
@@ -4195,6 +4681,16 @@
               }
             },
             "description": "`no-account`: a mine list or write, or a position, on a call that names no account\n`unknown-episode`: a playlist naming an episode the caller does not read\n`not-in-realm`: a playlist naming an episode its readers would not all read, or a move naming a title of the other realm"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`access-unchecked`: a standing the account service answers could not be read, so nothing is allowed on it"
           }
         },
         "summary": "Make a playlist.",
@@ -4207,7 +4703,8 @@
           "forbidden",
           "no-account",
           "unknown-episode",
-          "not-in-realm"
+          "not-in-realm",
+          "access-unchecked"
         ],
         "x-console": "screen"
       }
@@ -4260,6 +4757,26 @@
               }
             },
             "description": "`not-found`: nothing stands at the key the path names"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`access-unchecked`: a standing the account service answers could not be read, so nothing is allowed on it"
           }
         },
         "summary": "Delete a playlist.",
@@ -4269,7 +4786,9 @@
         "x-codes": [
           "unauthorized",
           "forbidden",
-          "not-found"
+          "not-found",
+          "no-account",
+          "access-unchecked"
         ],
         "x-console": "screen"
       },
@@ -4327,6 +4846,26 @@
               }
             },
             "description": "`not-found`: nothing stands at the key the path names"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`access-unchecked`: a standing the account service answers could not be read, so nothing is allowed on it"
           }
         },
         "summary": "One playlist.",
@@ -4336,7 +4875,9 @@
         "x-codes": [
           "unauthorized",
           "forbidden",
-          "not-found"
+          "not-found",
+          "no-account",
+          "access-unchecked"
         ],
         "x-console": "screen"
       },
@@ -4423,7 +4964,17 @@
                 }
               }
             },
-            "description": "`unknown-episode`: a playlist naming an episode the caller does not read\n`not-in-realm`: a playlist naming an episode its readers would not all read, or a move naming a title of the other realm"
+            "description": "`no-account`: a mine list or write, or a position, on a call that names no account\n`unknown-episode`: a playlist naming an episode the caller does not read\n`not-in-realm`: a playlist naming an episode its readers would not all read, or a move naming a title of the other realm"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`access-unchecked`: a standing the account service answers could not be read, so nothing is allowed on it"
           }
         },
         "summary": "Rename a playlist, or write its whole order.",
@@ -4435,8 +4986,10 @@
           "unauthorized",
           "forbidden",
           "not-found",
+          "no-account",
           "unknown-episode",
-          "not-in-realm"
+          "not-in-realm",
+          "access-unchecked"
         ],
         "x-console": "screen"
       }
@@ -4525,7 +5078,17 @@
                 }
               }
             },
-            "description": "`unknown-episode`: a playlist naming an episode the caller does not read\n`not-in-realm`: a playlist naming an episode its readers would not all read, or a move naming a title of the other realm"
+            "description": "`no-account`: a mine list or write, or a position, on a call that names no account\n`unknown-episode`: a playlist naming an episode the caller does not read\n`not-in-realm`: a playlist naming an episode its readers would not all read, or a move naming a title of the other realm"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`access-unchecked`: a standing the account service answers could not be read, so nothing is allowed on it"
           }
         },
         "summary": "Add episodes to a playlist, at a place or at the end.",
@@ -4537,8 +5100,10 @@
           "unauthorized",
           "forbidden",
           "not-found",
+          "no-account",
           "unknown-episode",
-          "not-in-realm"
+          "not-in-realm",
+          "access-unchecked"
         ],
         "x-console": "screen"
       }
@@ -4608,6 +5173,16 @@
               }
             },
             "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`access-unchecked`: a standing the account service answers could not be read, so nothing is allowed on it"
           }
         },
         "summary": "The caller's progress through a playlist, and the episode to watch next.",
@@ -4618,7 +5193,8 @@
           "unauthorized",
           "forbidden",
           "not-found",
-          "no-account"
+          "no-account",
+          "access-unchecked"
         ],
         "x-console": "screen"
       }
@@ -4694,6 +5270,26 @@
               }
             },
             "description": "`forbidden`: the token is right but the caller may not do this"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`access-unchecked`: a standing the account service answers could not be read, so nothing is allowed on it"
           }
         },
         "summary": "The live links of the members the caller reads.",
@@ -4703,7 +5299,9 @@
         "x-codes": [
           "bad-request",
           "unauthorized",
-          "forbidden"
+          "forbidden",
+          "no-account",
+          "access-unchecked"
         ],
         "x-console": "screen"
       },
@@ -4779,6 +5377,26 @@
               }
             },
             "description": "`not-found`: nothing stands at the key the path names"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`access-unchecked`: a standing the account service answers could not be read, so nothing is allowed on it"
           }
         },
         "summary": "Make a link to an episode or a playlist, or answer the live one.",
@@ -4789,7 +5407,9 @@
           "bad-request",
           "unauthorized",
           "forbidden",
-          "not-found"
+          "not-found",
+          "no-account",
+          "access-unchecked"
         ],
         "x-console": "screen"
       }
@@ -4841,6 +5461,26 @@
               }
             },
             "description": "`not-found`: nothing stands at the key the path names"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`access-unchecked`: a standing the account service answers could not be read, so nothing is allowed on it"
           }
         },
         "summary": "End a link.",
@@ -4850,7 +5490,9 @@
         "x-codes": [
           "unauthorized",
           "forbidden",
-          "not-found"
+          "not-found",
+          "no-account",
+          "access-unchecked"
         ],
         "x-console": "screen"
       },
@@ -5617,6 +6259,26 @@
               }
             },
             "description": "`not-found`: nothing stands at the key the path names"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`access-unchecked`: a standing the account service answers could not be read, so nothing is allowed on it"
           }
         },
         "summary": "Remove a subtitle and its files.",
@@ -5626,7 +6288,9 @@
         "x-codes": [
           "unauthorized",
           "forbidden",
-          "not-found"
+          "not-found",
+          "no-account",
+          "access-unchecked"
         ],
         "x-console": "screen"
       },
@@ -5684,6 +6348,26 @@
               }
             },
             "description": "`not-found`: nothing stands at the key the path names"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`access-unchecked`: a standing the account service answers could not be read, so nothing is allowed on it"
           }
         },
         "summary": "One subtitle.",
@@ -5693,7 +6377,9 @@
         "x-codes": [
           "unauthorized",
           "forbidden",
-          "not-found"
+          "not-found",
+          "no-account",
+          "access-unchecked"
         ],
         "x-console": "screen"
       }
@@ -5754,6 +6440,26 @@
               }
             },
             "description": "`not-found`: nothing stands at the key the path names"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`access-unchecked`: a standing the account service answers could not be read, so nothing is allowed on it"
           }
         },
         "summary": "A subtitle as WebVTT.",
@@ -5763,7 +6469,9 @@
         "x-codes": [
           "unauthorized",
           "forbidden",
-          "not-found"
+          "not-found",
+          "no-account",
+          "access-unchecked"
         ],
         "x-console": "screen"
       }
@@ -5824,6 +6532,26 @@
               }
             },
             "description": "`not-found`: nothing stands at the key the path names"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`access-unchecked`: a standing the account service answers could not be read, so nothing is allowed on it"
           }
         },
         "summary": "A subtitle's file as it was given.",
@@ -5833,7 +6561,9 @@
         "x-codes": [
           "unauthorized",
           "forbidden",
-          "not-found"
+          "not-found",
+          "no-account",
+          "access-unchecked"
         ],
         "x-console": "screen"
       }
@@ -5998,6 +6728,16 @@
               }
             },
             "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`access-unchecked`: a standing the account service answers could not be read, so nothing is allowed on it"
           }
         },
         "summary": "The titles the caller reads, in the order asked.",
@@ -6008,7 +6748,8 @@
           "bad-request",
           "unauthorized",
           "forbidden",
-          "no-account"
+          "no-account",
+          "access-unchecked"
         ],
         "x-console": "screen"
       },
@@ -6074,6 +6815,16 @@
               }
             },
             "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`access-unchecked`: a standing the account service answers could not be read, so nothing is allowed on it"
           }
         },
         "summary": "Make a title.",
@@ -6084,7 +6835,8 @@
           "bad-request",
           "unauthorized",
           "forbidden",
-          "no-account"
+          "no-account",
+          "access-unchecked"
         ],
         "x-console": "screen"
       }
@@ -6137,6 +6889,26 @@
               }
             },
             "description": "`not-found`: nothing stands at the key the path names"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`access-unchecked`: a standing the account service answers could not be read, so nothing is allowed on it"
           }
         },
         "summary": "Delete a title; a library's is retired and its files left.",
@@ -6146,7 +6918,9 @@
         "x-codes": [
           "unauthorized",
           "forbidden",
-          "not-found"
+          "not-found",
+          "no-account",
+          "access-unchecked"
         ],
         "x-console": "screen"
       },
@@ -6204,6 +6978,26 @@
               }
             },
             "description": "`not-found`: nothing stands at the key the path names"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`access-unchecked`: a standing the account service answers could not be read, so nothing is allowed on it"
           }
         },
         "summary": "One title.",
@@ -6213,7 +7007,9 @@
         "x-codes": [
           "unauthorized",
           "forbidden",
-          "not-found"
+          "not-found",
+          "no-account",
+          "access-unchecked"
         ],
         "x-console": "screen"
       },
@@ -6291,6 +7087,26 @@
               }
             },
             "description": "`not-found`: nothing stands at the key the path names"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`access-unchecked`: a standing the account service answers could not be read, so nothing is allowed on it"
           }
         },
         "summary": "Change the fields named of a title.",
@@ -6301,7 +7117,9 @@
           "bad-request",
           "unauthorized",
           "forbidden",
-          "not-found"
+          "not-found",
+          "no-account",
+          "access-unchecked"
         ],
         "x-console": "screen"
       }
@@ -6361,6 +7179,26 @@
               }
             },
             "description": "`not-found`: nothing stands at the key the path names"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`access-unchecked`: a standing the account service answers could not be read, so nothing is allowed on it"
           }
         },
         "summary": "A title's episodes in order, each with the caller's position.",
@@ -6370,7 +7208,9 @@
         "x-codes": [
           "unauthorized",
           "forbidden",
-          "not-found"
+          "not-found",
+          "no-account",
+          "access-unchecked"
         ],
         "x-console": "screen"
       },
@@ -6483,7 +7323,7 @@
                 }
               }
             },
-            "description": "`not-a-video`: a filed file whose extension is no video's or in which no video stream is found\n`not-a-file`: a path that is not an absolute file the service reads"
+            "description": "`no-account`: a mine list or write, or a position, on a call that names no account\n`not-a-video`: a filed file whose extension is no video's or in which no video stream is found\n`not-a-file`: a path that is not an absolute file the service reads"
           },
           "500": {
             "content": {
@@ -6494,6 +7334,16 @@
               }
             },
             "description": "`failed`: the service failed: its database, its file root or a command it runs"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`access-unchecked`: a standing the account service answers could not be read, so nothing is allowed on it"
           }
         },
         "summary": "File a video under a title as a clip: an upload, or a path on the service's host.",
@@ -6505,9 +7355,11 @@
           "unauthorized",
           "forbidden",
           "not-found",
+          "no-account",
           "not-a-video",
           "not-a-file",
-          "failed"
+          "failed",
+          "access-unchecked"
         ],
         "x-console": "screen"
       }
@@ -6568,6 +7420,26 @@
               }
             },
             "description": "`not-found`: nothing stands at the key the path names"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`access-unchecked`: a standing the account service answers could not be read, so nothing is allowed on it"
           }
         },
         "summary": "The poster of a title's first episode that has one.",
@@ -6577,7 +7449,9 @@
         "x-codes": [
           "unauthorized",
           "forbidden",
-          "not-found"
+          "not-found",
+          "no-account",
+          "access-unchecked"
         ],
         "x-console": "screen"
       }
@@ -6647,6 +7521,16 @@
               }
             },
             "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`access-unchecked`: a standing the account service answers could not be read, so nothing is allowed on it"
           }
         },
         "summary": "The caller's progress through a title's episodes, the episode to watch next and the one to go on with.",
@@ -6657,7 +7541,8 @@
           "unauthorized",
           "forbidden",
           "not-found",
-          "no-account"
+          "no-account",
+          "access-unchecked"
         ],
         "x-console": "screen"
       }
@@ -6765,6 +7650,16 @@
               }
             },
             "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`access-unchecked`: a standing the account service answers could not be read, so nothing is allowed on it"
           }
         },
         "summary": "The caller's continue watching: the episodes it started and neither finished nor set aside, the one set last first.",
@@ -6775,7 +7670,8 @@
           "bad-request",
           "unauthorized",
           "forbidden",
-          "no-account"
+          "no-account",
+          "access-unchecked"
         ],
         "x-console": "screen"
       }
@@ -6838,6 +7734,16 @@
               }
             },
             "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireError"
+                }
+              }
+            },
+            "description": "`access-unchecked`: a standing the account service answers could not be read, so nothing is allowed on it"
           }
         },
         "summary": "Set the caller's position in an episode aside from continue watching; the position stays.",
@@ -6848,7 +7754,8 @@
           "unauthorized",
           "forbidden",
           "not-found",
-          "no-account"
+          "no-account",
+          "access-unchecked"
         ],
         "x-console": "screen"
       }
@@ -7086,7 +7993,7 @@
             "type": "string"
           },
           "path": {
-            "description": "The absolute path of the local video file to file; it is copied into the theater. Where the call acts for an account that is not the platform administrator's, the file stands in a folder of that account's own: its home, its work folder, or a room it stands in.",
+            "description": "The absolute path of the local video file to file; it is copied into the theater. The file stands in one of the folders of the account the call acts for: its home, its work folder, or a room it stands in.",
             "type": "string"
           },
           "realm": {
@@ -7270,7 +8177,7 @@
             "type": "string"
           },
           "path": {
-            "description": "The absolute path of the local subtitle file: srt, ass, smi or vtt. Where the call acts for an account that is not the platform administrator's, the file stands in a folder of that account's own: its home, its work folder, or a room it stands in.",
+            "description": "The absolute path of the local subtitle file: srt, ass, smi or vtt. The file stands in one of the folders of the account the call acts for: its home, its work folder, or a room it stands in.",
             "type": "string"
           }
         },

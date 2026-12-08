@@ -45,7 +45,12 @@ impl App {
   }
 
   /// Whether the caller holds `relation` on any of `objects`, as the account service answers.
-  pub async fn holds(&self, caller: &Caller, relation: &'static str, objects: &[&str]) -> Result<bool, ApiError> {
+  pub async fn holds(
+    &self,
+    caller: &Caller,
+    relation: &'static str,
+    objects: &[&str],
+  ) -> Result<bool, ApiError> {
     let subject = caller.subject()?;
     let tuples: Vec<Tuple> = objects
       .iter()
@@ -77,7 +82,12 @@ impl App {
   }
 
   /// `forbidden` where the caller is no editor of any of `objects`.
-  pub async fn may_change_any(&self, caller: &Caller, objects: &[&str], what: &str) -> Result<(), ApiError> {
+  pub async fn may_change_any(
+    &self,
+    caller: &Caller,
+    objects: &[&str],
+    what: &str,
+  ) -> Result<(), ApiError> {
     if self.holds(caller, EDITOR, objects).await? {
       Ok(())
     } else {
@@ -99,7 +109,11 @@ impl App {
   }
 
   /// The rows the caller reads, each named by its object, in their order.
-  pub async fn visible_objects<T>(&self, caller: &Caller, rows: Vec<(T, String)>) -> Result<Vec<T>, ApiError> {
+  pub async fn visible_objects<T>(
+    &self,
+    caller: &Caller,
+    rows: Vec<(T, String)>,
+  ) -> Result<Vec<T>, ApiError> {
     let subject = caller.subject()?;
     let tuples: Vec<Tuple> = rows
       .iter()
@@ -110,7 +124,14 @@ impl App {
       })
       .collect();
     let allowed = self.relations.checks(&tuples).await?;
-    Ok(rows.into_iter().zip(allowed).filter(|(_, allowed)| *allowed).map(|((row, _), _)| row).collect())
+    Ok(
+      rows
+        .into_iter()
+        .zip(allowed)
+        .filter(|(_, allowed)| *allowed)
+        .map(|((row, _), _)| row)
+        .collect(),
+    )
   }
 
   /// The relations a member standing so is written with: in `mine` its owner owns it; in `organization` its
@@ -167,7 +188,12 @@ impl App {
     }
     let folder = std::fs::canonicalize(folder).unwrap_or_else(|_| folder.to_path_buf());
     let ground = self.agency.ground(account.trim()).await?;
-    Ok(ground.iter().filter_map(|own| std::fs::canonicalize(own).ok()).any(|own| folder.starts_with(own)))
+    Ok(
+      ground
+        .iter()
+        .filter_map(|own| std::fs::canonicalize(own).ok())
+        .any(|own| folder.starts_with(own)),
+    )
   }
 
   /// The file root.

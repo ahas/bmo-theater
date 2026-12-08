@@ -399,7 +399,9 @@ pub async fn burn(
       ));
     }
   }
-  Ok(created(burns::start(&app, stored.episode.id, new.subtitle_id, caller.creator()?).await?))
+  Ok(created(
+    burns::start(&app, stored.episode.id, new.subtitle_id, caller.creator()?).await?,
+  ))
 }
 
 pub async fn burns(

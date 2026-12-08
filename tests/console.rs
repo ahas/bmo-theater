@@ -59,7 +59,7 @@ async fn a_reader_is_given_its_own_events_and_the_organizations() {
     .member("2", Method::POST, "/titles", Some(json!({ "realm": "organization", "name": "Shared" })))
     .await;
   let page = async |key: &str| {
-    let headers = [("Owner-Key", key), ("Owner-Role", "member"), ("Accept", "application/json")];
+    let headers = [("Owner-Key", key), ("Accept", "application/json")];
     let (_, page) = service
       .ask(Method::GET, "/events?kinds=title.created", Some(CONSOLE), &headers, None)
       .await;

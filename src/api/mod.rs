@@ -12,8 +12,8 @@ mod titles;
 mod uploads;
 mod watching;
 
-use std::convert::Infallible;
 use std::collections::HashMap;
+use std::convert::Infallible;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 

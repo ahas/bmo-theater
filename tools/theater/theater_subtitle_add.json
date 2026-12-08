@@ -12,7 +12,7 @@
     },
     "path": {
       "type": "string",
-      "description": "The absolute path of the local subtitle file: srt, ass, smi or vtt. Where the call acts for an account that is not the platform administrator's, the file stands in a folder of that account's own: its home, its work folder, or a room it stands in."
+      "description": "The absolute path of the local subtitle file: srt, ass, smi or vtt. The file stands in one of the folders of the account the call acts for: its home, its work folder, or a room it stands in."
     },
     "language": {
       "type": "string",

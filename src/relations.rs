@@ -117,11 +117,13 @@ impl Relations {
 
   /// One call to the account service, its status and its JSON body. No clock bounds it: a call the service
   /// never answers waits, and one it cannot reach is refused.
-  async fn ask(&self, method: Method, path: &str, body: Option<Value>) -> Result<(StatusCode, Value), ApiError> {
-    let client = self
-      .client
-      .as_ref()
-      .ok_or_else(|| unanswered("no account service is named"))?;
+  async fn ask(
+    &self,
+    method: Method,
+    path: &str,
+    body: Option<Value>,
+  ) -> Result<(StatusCode, Value), ApiError> {
+    let client = self.client.as_ref().ok_or_else(|| unanswered("no account service is named"))?;
     let url = format!("{}{path}", self.service.address);
     let mut request = client.request(method, &url).bearer_auth(&self.service.token);
     if let Some(body) = &body {
@@ -154,9 +156,8 @@ impl Relations {
       return Ok(Vec::new());
     }
     let checks: Vec<Value> = tuples.iter().map(Tuple::body).collect();
-    let (status, answered) = self
-      .ask(Method::POST, "/relations/checks", Some(json!({ "checks": checks })))
-      .await?;
+    let (status, answered) =
+      self.ask(Method::POST, "/relations/checks", Some(json!({ "checks": checks }))).await?;
     if !status.is_success() {
       return Err(unanswered(&format!("/relations/checks answered {status}")));
     }
@@ -197,9 +198,7 @@ impl Relations {
       return Ok(None);
     };
     let id = subject.trim_start_matches("user:");
-    let (status, answered) = self
-      .ask(Method::GET, &format!("/users/{id}/unit"), None)
-      .await?;
+    let (status, answered) = self.ask(Method::GET, &format!("/users/{id}/unit"), None).await?;
     if status == StatusCode::NOT_FOUND {
       return Ok(None);
     }

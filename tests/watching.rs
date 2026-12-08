@@ -74,7 +74,7 @@ async fn continue_watching_holds_what_was_started_and_not_finished_nor_set_aside
   assert_eq!(ids(&page(&service, MEMBER_A, "/watching").await), [own_started]);
   let position = page(&service, MEMBER_A, &format!("/episodes/{started}/position")).await;
   assert_eq!((position["seconds"].as_f64(), position["setAside"].as_bool()), (Some(10.0), Some(true)));
-  let headers = [("Owner-Key", MEMBER_A), ("Owner-Role", "member"), ("Accept", "application/json")];
+  let headers = [("Owner-Key", MEMBER_A), ("Accept", "application/json")];
   let (_, events) = service
     .ask(Method::GET, "/events?kinds=position.changed", Some(CONSOLE), &headers, None)
     .await;

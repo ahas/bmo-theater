@@ -1,18 +1,20 @@
 //! What the tests share: a database of each test's own on the test server, the service started over it in this
-//! process with a file root of its own, calls of its routes, rows seeded straight into its tables, an account
-//! service's stand-in answering the relation checks the service makes, and videos made with ffmpeg where it is
-//! installed.
+//! process with a file root of its own, calls of its routes, rows seeded straight into its tables, stand-ins of
+//! the account service (the relations the service writes and checks) and of the agency (a person's own ground),
+//! and videos made with ffmpeg where it is installed.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::str::FromStr;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use axum::extract::State;
+use axum::extract::{Path as Route, State};
 use axum::http::{HeaderMap, StatusCode};
-use axum::routing::post;
+use axum::response::{IntoResponse, Response};
+use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use bmo_theater::settings::Settings;
 use reqwest::Method;
@@ -28,6 +30,10 @@ pub const CONSOLE: &str = "console-token";
 /// Two accounts the tests act for; a third is any other key a test names.
 pub const MEMBER_A: &str = "2";
 pub const MEMBER_B: &str = "3";
+/// The company both members stand in.
+pub const COMPANY: i64 = 1;
+/// The bearer the account service's and the agency's stand-ins take.
+const STAND_IN_TOKEN: &str = "stand-in-token";
 
 static COUNT: AtomicU64 = AtomicU64::new(0);
 
@@ -162,11 +168,202 @@ pub fn make_video(path: &Path) {
   );
 }
 
+/// One relation the stand-in holds: subject, relation, object.
+pub type Held = (String, String, String);
+
+/// The account service and the agency as the service reaches them, standing in this process: the relations the
+/// service writes, the web unit's unions over them (`editor` is held by an editor or the owner, `viewer` by
+/// those or a viewer, each by a unit's relation for the people of that unit too, and every relation by a
+/// superuser), the company each account stands in, and each account's own ground.
+#[derive(Clone, Default)]
+pub struct Directory {
+  held: Arc<Mutex<BTreeSet<Held>>>,
+  companies: Arc<Mutex<BTreeMap<String, i64>>>,
+  superusers: Arc<Mutex<BTreeSet<String>>>,
+  grounds: Arc<Mutex<BTreeMap<String, Vec<PathBuf>>>>,
+  /// Whether the account service answers 503 to every call, as one that is down.
+  down: Arc<AtomicBool>,
+}
+
+impl Directory {
+  /// The relations that grant `relation`.
+  fn granting(relation: &str) -> &'static [&'static str] {
+    match relation {
+      "viewer" => &["viewer", "editor", "owner"],
+      "editor" => &["editor", "owner"],
+      "owner" => &["owner"],
+      _ => &[],
+    }
+  }
+
+  /// Whether `subject` holds `relation` on `object`.
+  pub fn holds(&self, subject: &str, relation: &str, object: &str) -> bool {
+    let account = subject.strip_prefix("user:").unwrap_or_default();
+    if self.superusers.lock().unwrap().contains(account) {
+      return true;
+    }
+    let company = self.companies.lock().unwrap().get(account).map(|id| format!("unit:{id}"));
+    let held = self.held.lock().unwrap();
+    Self::granting(relation).iter().any(|granted| {
+      std::iter::once(subject.to_owned())
+        .chain(company.clone())
+        .any(|who| held.contains(&(who, (*granted).to_owned(), object.to_owned())))
+    })
+  }
+
+  /// Every relation written on `object`.
+  pub fn on(&self, object: &str) -> Vec<(String, String)> {
+    self
+      .held
+      .lock()
+      .unwrap()
+      .iter()
+      .filter(|(_, _, on)| on == object)
+      .map(|(subject, relation, _)| (subject.clone(), relation.clone()))
+      .collect()
+  }
+
+  /// A relation written straight into the stand-in, as another hand of the account service writes one.
+  pub fn grant(&self, subject: &str, relation: &str, object: &str) {
+    self
+      .held
+      .lock()
+      .unwrap()
+      .insert((subject.to_owned(), relation.to_owned(), object.to_owned()));
+  }
+
+  /// The account placed in a company.
+  pub fn place(&self, account: &str, company: i64) {
+    self.companies.lock().unwrap().insert(account.to_owned(), company);
+  }
+
+  /// The account made one that holds every relation, as the platform's superuser does.
+  pub fn crown(&self, account: &str) {
+    self.superusers.lock().unwrap().insert(account.to_owned());
+  }
+
+  /// The folders the agency answers as the account's own ground.
+  pub fn ground(&self, account: &str, folders: Vec<PathBuf>) {
+    self.grounds.lock().unwrap().insert(account.to_owned(), folders);
+  }
+
+  /// The account service down, or answering again.
+  pub fn set_down(&self, down: bool) {
+    self.down.store(down, Ordering::SeqCst);
+  }
+
+  fn refused(&self, headers: &HeaderMap) -> Option<Response> {
+    let bearer = headers
+      .get("authorization")
+      .and_then(|value| value.to_str().ok())
+      .and_then(|value| value.strip_prefix("Bearer "));
+    if bearer != Some(STAND_IN_TOKEN) {
+      return Some(StatusCode::UNAUTHORIZED.into_response());
+    }
+    self
+      .down
+      .load(Ordering::SeqCst)
+      .then(|| StatusCode::SERVICE_UNAVAILABLE.into_response())
+  }
+
+  fn tuple(body: &Value) -> Held {
+    let word = |name: &str| body[name].as_str().unwrap_or_default().to_owned();
+    (word("subject"), word("relation"), word("object"))
+  }
+
+  /// Both stand-ins at one address of the test's own.
+  async fn serve(&self) -> String {
+    async fn check(
+      State(directory): State<Directory>,
+      headers: HeaderMap,
+      Json(body): Json<Value>,
+    ) -> Response {
+      if let Some(refused) = directory.refused(&headers) {
+        return refused;
+      }
+      let (subject, relation, object) = Directory::tuple(&body);
+      Json(json!({ "allowed": directory.holds(&subject, &relation, &object) })).into_response()
+    }
+    async fn checks(
+      State(directory): State<Directory>,
+      headers: HeaderMap,
+      Json(body): Json<Value>,
+    ) -> Response {
+      if let Some(refused) = directory.refused(&headers) {
+        return refused;
+      }
+      let allowed: Vec<bool> = body["checks"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|each| {
+          let (subject, relation, object) = Directory::tuple(each);
+          directory.holds(&subject, &relation, &object)
+        })
+        .collect();
+      Json(json!({ "allowed": allowed })).into_response()
+    }
+    async fn write(
+      State(directory): State<Directory>,
+      headers: HeaderMap,
+      Json(body): Json<Value>,
+    ) -> Response {
+      if let Some(refused) = directory.refused(&headers) {
+        return refused;
+      }
+      directory.held.lock().unwrap().insert(Directory::tuple(&body));
+      Json(json!({})).into_response()
+    }
+    async fn remove(
+      State(directory): State<Directory>,
+      headers: HeaderMap,
+      Json(body): Json<Value>,
+    ) -> Response {
+      if let Some(refused) = directory.refused(&headers) {
+        return refused;
+      }
+      directory.held.lock().unwrap().remove(&Directory::tuple(&body));
+      Json(json!({})).into_response()
+    }
+    async fn unit(
+      State(directory): State<Directory>,
+      headers: HeaderMap,
+      Route(account): Route<String>,
+    ) -> Response {
+      if let Some(refused) = directory.refused(&headers) {
+        return refused;
+      }
+      match directory.companies.lock().unwrap().get(&account) {
+        Some(company) => Json(json!({ "company": { "id": company } })).into_response(),
+        None => StatusCode::NOT_FOUND.into_response(),
+      }
+    }
+    async fn ground(State(directory): State<Directory>, Route(account): Route<String>) -> Response {
+      let folders = directory.grounds.lock().unwrap().get(&account).cloned().unwrap_or_default();
+      Json(json!({ "account": account, "folders": folders })).into_response()
+    }
+
+    let router = Router::new()
+      .route("/relations/check", post(check))
+      .route("/relations/checks", post(checks))
+      .route("/relations", put(write).delete(remove))
+      .route("/users/{account}/unit", get(unit))
+      .route("/person-ground/{account}", get(ground))
+      .with_state(self.clone());
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+    address
+  }
+}
+
 /// The service running over a database and a file root of its own.
 pub struct Service {
   pub address: String,
   pub folder: PathBuf,
   pub pool: PgPool,
+  /// The account service and agency it reaches.
+  pub directory: Directory,
   database: String,
   settings: Settings,
   stop: Option<oneshot::Sender<()>>,
@@ -222,7 +419,22 @@ impl Service {
       let layer = serde_json::json!({ "layer": release_layer() });
       std::fs::write(dist.join("layer.json"), layer.to_string()).unwrap();
     }
+    // The account service is named in the web unit's env file under the test's own data root, the agency in the
+    // settings; both stand in this process.
+    // Both members stand in one company, so the organization's members are each one's to read.
+    let directory = Directory::default();
+    directory.place(MEMBER_A, COMPANY);
+    directory.place(MEMBER_B, COMPANY);
+    let reached = directory.serve().await;
+    std::fs::create_dir_all(folder.join("env")).unwrap();
+    std::fs::write(
+      folder.join("env/web.env"),
+      format!("WEB_ADDRESS={reached}\nWEB_TOKEN={STAND_IN_TOKEN}\n"),
+    )
+    .unwrap();
     let mut settings = Settings::read(&folder, Some(Default::default())).unwrap();
+    settings.agency.address = reached;
+    settings.agency.token = STAND_IN_TOKEN.into();
     settings.server.token = TOKEN.into();
     settings.console.token = CONSOLE.into();
     settings.console.folder = folder.join("bundle");
@@ -239,6 +451,7 @@ impl Service {
       address,
       folder,
       pool,
+      directory,
       database,
       settings,
       stop: Some(stop),
@@ -344,9 +557,13 @@ impl Service {
     self.ask(method, path, Some(TOKEN), &[], body).await
   }
 
-  /// A call through the console for a member: the console's credential, naming the account by `Owner-Key` alone.
+  /// A call through the console for a member: the console's credential and the headers the console relays, the
+  /// account's `Owner-Key` and the reader's `Owner-Role`. The role is read only by the console face's own screen
+  /// guard (bmo-console-face), never by the theater's routes.
   pub async fn member(&self, key: &str, method: Method, path: &str, body: Option<Value>) -> (u16, Value) {
-    self.ask(method, path, Some(CONSOLE), &[("Owner-Key", key)], body).await
+    self
+      .ask(method, path, Some(CONSOLE), &[("Owner-Key", key), ("Owner-Role", "member")], body)
+      .await
   }
 
   /// A share read: the console's credential with no owner key.
@@ -365,9 +582,10 @@ impl Service {
     panic!("the condition never held");
   }
 
-  /// A title seeded straight into the tables.
+  /// A title seeded straight into the tables, its relations written as the service writes a title's: owned by
+  /// its owner, and in `organization` read by the owner's company.
   pub async fn seed_title(&self, realm: &str, owner: &str, name: &str) -> i64 {
-    sqlx::query_scalar(
+    let id: i64 = sqlx::query_scalar(
       "INSERT INTO titles (realm, owner, creator, name, kind, created_at, changed_at) \
        VALUES ($1, $2, $2, $3, 'show', 1, 1) RETURNING id",
     )
@@ -376,7 +594,13 @@ impl Service {
     .bind(name)
     .fetch_one(&self.pool)
     .await
-    .unwrap()
+    .unwrap();
+    let object = format!("theater/title:{id}");
+    self.directory.grant(&format!("user:{owner}"), "owner", &object);
+    if realm == "organization" {
+      self.directory.grant(&format!("unit:{COMPANY}"), "viewer", &object);
+    }
+    id
   }
 
   /// An episode seeded straight into the tables, its file a run of `bytes` bytes in the test's folder.

@@ -70,7 +70,7 @@ async fn a_reader_finds_and_resolves_the_titles_they_read_and_nothing_of_another
       Method::GET,
       "/project-source/find?kind=title",
       Some(CONSOLE),
-      &[("Owner-Key", MEMBER_A), ("Owner-Role", "member")],
+      &[("Owner-Key", MEMBER_A)],
       None,
     )
     .await;

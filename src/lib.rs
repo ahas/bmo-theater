@@ -2,8 +2,8 @@
 //! subtitles, playlists, watch positions and share links, and the console face that shows them
 //! (`docs/design.md`, `docs/api.md`).
 
-pub mod api;
 pub mod agency;
+pub mod api;
 pub mod app;
 pub mod burns;
 pub mod caller;

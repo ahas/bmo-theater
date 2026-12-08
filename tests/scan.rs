@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use bmo_theater::scan::{plan, root_name};
 use bmo_theater::wire::TitleKind;
 
-use crate::support::{Service, ffmpeg_here, make_video, scratch};
+use crate::support::{MEMBER_A, Service, ffmpeg_here, make_video, scratch};
 
 fn files(names: &[&str]) -> Vec<String> {
   names.iter().map(|name| (*name).to_owned()).collect()
@@ -56,7 +56,9 @@ async fn scan_ended(service: &Service, library: i64) -> Value {
   let mut last = Value::Null;
   service
     .until(async |service| {
-      let (_, scans) = service.admin(Method::GET, &format!("/libraries/{library}/scans"), None).await;
+      let (_, scans) = service
+        .member(MEMBER_A, Method::GET, &format!("/libraries/{library}/scans"), None)
+        .await;
       last = scans["items"][0].clone();
       last["state"] != "running"
     })
@@ -78,23 +80,40 @@ async fn a_library_is_scanned_streamed_rescanned_and_burned() {
   let service = Service::start().await;
   let path = library.to_string_lossy().into_owned();
 
+  // A folder outside the member's own ground is refused; one inside it is registered.
   let (status, refused) = service
-    .member("2", Method::POST, "/libraries", Some(json!({ "path": path, "realm": "mine" })))
+    .member(MEMBER_A, Method::POST, "/libraries", Some(json!({ "path": path, "realm": "mine" })))
     .await;
   assert_eq!((status, refused["code"].as_str()), (403, Some("forbidden")));
+  service.directory.ground(MEMBER_A, vec![library.clone()]);
   let (status, refused) = service
-    .admin(Method::POST, "/libraries", Some(json!({ "path": "relative/folder", "realm": "mine" })))
+    .member(
+      MEMBER_A,
+      Method::POST,
+      "/libraries",
+      Some(json!({ "path": "relative/folder", "realm": "mine" })),
+    )
     .await;
   assert_eq!((status, refused["code"].as_str()), (422, Some("not-a-folder")));
 
   let (status, made) = service
-    .admin(Method::POST, "/libraries", Some(json!({ "path": path, "realm": "organization" })))
+    .member(
+      MEMBER_A,
+      Method::POST,
+      "/libraries",
+      Some(json!({ "path": path, "realm": "organization" })),
+    )
     .await;
   assert_eq!(status, 201, "{made}");
   assert_eq!(made["name"], "Show");
   let id = made["id"].as_i64().unwrap();
   let (status, twice) = service
-    .admin(Method::POST, "/libraries", Some(json!({ "path": path, "realm": "organization" })))
+    .member(
+      MEMBER_A,
+      Method::POST,
+      "/libraries",
+      Some(json!({ "path": path, "realm": "organization" })),
+    )
     .await;
   assert_eq!((status, twice["code"].as_str()), (409, Some("conflict")));
   let scan = scan_ended(&service, id).await;
@@ -123,7 +142,7 @@ async fn a_library_is_scanned_streamed_rescanned_and_burned() {
   assert!((900..=1200).contains(&duration), "{duration}");
   let episode = first["id"].as_i64().unwrap();
 
-  let headers = [("Owner-Key", "3"), ("Owner-Role", "member"), ("Range", "bytes=0-99")];
+  let headers = [("Owner-Key", "3"), ("Range", "bytes=0-99")];
   let stretch = service
     .raw(
       Method::GET,
@@ -136,7 +155,7 @@ async fn a_library_is_scanned_streamed_rescanned_and_burned() {
   assert_eq!(stretch.status().as_u16(), 206);
   assert_eq!(stretch.headers()["content-type"], "video/mp4");
   assert_eq!(stretch.bytes().await.unwrap().len(), 100);
-  let headers = [("Owner-Key", "3"), ("Owner-Role", "member"), ("Range", "bytes=99999999-")];
+  let headers = [("Owner-Key", "3"), ("Range", "bytes=99999999-")];
   let past = service
     .raw(
       Method::GET,
@@ -152,7 +171,7 @@ async fn a_library_is_scanned_streamed_rescanned_and_burned() {
       Method::GET,
       &format!("/episodes/{episode}/poster"),
       Some(crate::support::CONSOLE),
-      &[("Owner-Key", "3"), ("Owner-Role", "member")],
+      &[("Owner-Key", "3")],
       None,
     )
     .await;
@@ -161,7 +180,7 @@ async fn a_library_is_scanned_streamed_rescanned_and_burned() {
   // One file goes and another comes; the next scan marks the one and adds the other, and deletes nothing.
   std::fs::remove_file(library.join("S01/Show - S01E02 Second [KR].mp4")).unwrap();
   make_video(&library.join("S02/Show - S02E01 Return.mp4"));
-  let (status, _) = service.admin(Method::POST, &format!("/libraries/{id}/scans"), None).await;
+  let (status, _) = service.member(MEMBER_A, Method::POST, &format!("/libraries/{id}/scans"), None).await;
   assert_eq!(status, 201);
   let scan = scan_ended(&service, id).await;
   assert_eq!(
@@ -169,7 +188,9 @@ async fn a_library_is_scanned_streamed_rescanned_and_burned() {
     (Some(1), Some(1)),
     "{scan}"
   );
-  let (_, episodes) = service.admin(Method::GET, &format!("/titles/{show_id}/episodes"), None).await;
+  let (_, episodes) = service
+    .member(MEMBER_A, Method::GET, &format!("/titles/{show_id}/episodes"), None)
+    .await;
   let items = episodes["items"].as_array().unwrap();
   assert_eq!(items.len(), 3);
   let gone = items.iter().find(|item| item["name"] == "Second").unwrap();
@@ -179,19 +200,24 @@ async fn a_library_is_scanned_streamed_rescanned_and_burned() {
   let srt = library.join("pilot.srt");
   std::fs::write(&srt, "1\n00:00:00,000 --> 00:00:00,900\nHello\n").unwrap();
   let (status, subtitle) = service
-    .service(
+    .ask(
       Method::POST,
       &format!("/episodes/{episode}/subtitles"),
+      Some(crate::support::TOKEN),
+      &[("Owner-Key", MEMBER_A)],
       Some(json!({ "path": srt.to_string_lossy(), "language": "en" })),
     )
     .await;
   assert_eq!(status, 201, "{subtitle}");
   assert_eq!(subtitle["cueCount"], 1);
   let subtitle_id = subtitle["id"].as_i64().unwrap();
-  let (status, vtt) = service.service(Method::GET, &format!("/subtitles/{subtitle_id}.vtt"), None).await;
+  let (status, vtt) = service
+    .member(MEMBER_A, Method::GET, &format!("/subtitles/{subtitle_id}.vtt"), None)
+    .await;
   assert_eq!((status, vtt.as_str()), (200, Some("WEBVTT\n\n00:00:00.000 --> 00:00:00.900\nHello\n")));
   let (status, burn) = service
-    .admin(
+    .member(
+      MEMBER_A,
       Method::POST,
       &format!("/episodes/{episode}/burns"),
       Some(json!({ "subtitleId": subtitle_id })),
@@ -202,13 +228,13 @@ async fn a_library_is_scanned_streamed_rescanned_and_burned() {
   let mut ended = Value::Null;
   service
     .until(async |service| {
-      ended = service.admin(Method::GET, &format!("/burns/{burn_id}"), None).await.1;
+      ended = service.member(MEMBER_A, Method::GET, &format!("/burns/{burn_id}"), None).await.1;
       ended["state"] != "running"
     })
     .await;
   assert_eq!(ended["state"], "finished", "{ended}");
   let clip = ended["clipId"].as_i64().unwrap();
-  let (_, clip) = service.admin(Method::GET, &format!("/episodes/{clip}"), None).await;
+  let (_, clip) = service.member(MEMBER_A, Method::GET, &format!("/episodes/{clip}"), None).await;
   assert_eq!((clip["kind"].as_str(), clip["titleId"].as_i64()), (Some("clip"), Some(show_id)));
   assert_eq!(clip["burnedFrom"], json!({ "episodeId": episode, "subtitleId": subtitle_id }));
   assert_eq!(clip["label"], "burned: en");
@@ -216,12 +242,13 @@ async fn a_library_is_scanned_streamed_rescanned_and_burned() {
   assert!(clip["byteCount"].as_i64().unwrap() > 0);
 
   // A library's episode is not deleted alone; the library's deletion leaves its files.
-  let (status, refused) = service.admin(Method::DELETE, &format!("/episodes/{episode}"), None).await;
+  let (status, refused) =
+    service.member(MEMBER_A, Method::DELETE, &format!("/episodes/{episode}"), None).await;
   assert_eq!((status, refused["code"].as_str()), (409, Some("conflict")));
-  let (status, _) = service.admin(Method::DELETE, &format!("/libraries/{id}"), None).await;
+  let (status, _) = service.member(MEMBER_A, Method::DELETE, &format!("/libraries/{id}"), None).await;
   assert_eq!(status, 204);
   assert!(library.join("S01/Show - S01E01 Pilot [KR].mp4").exists());
-  let (_, titles) = service.admin(Method::GET, "/titles", None).await;
+  let (_, titles) = service.member(MEMBER_A, Method::GET, "/titles", None).await;
   assert!(titles["items"].as_array().unwrap().is_empty(), "{titles}");
 
   service.stop().await;
@@ -260,7 +287,6 @@ async fn a_video_is_filed_by_upload_and_by_path() {
     .post(format!("{}/titles/{title}/episodes", service.address))
     .bearer_auth(crate::support::CONSOLE)
     .header("Owner-Key", "2")
-    .header("Owner-Role", "member")
     .header("Content-Type", format!("multipart/form-data; boundary={boundary}"))
     .body(form)
     .send()
@@ -369,7 +395,7 @@ async fn a_posters_size_is_read_as_it_is_taken_and_as_the_service_starts() {
       episode["posterWidth"].as_i64() == Some(640) && episode["posterHeight"].as_i64() == Some(480)
     })
     .await;
-  let (_, broken) = service.service(Method::GET, &format!("/episodes/{broken}"), None).await;
+  let (_, broken) = service.member(MEMBER_A, Method::GET, &format!("/episodes/{broken}"), None).await;
   assert_eq!((broken["hasPoster"].as_bool(), broken["posterWidth"].as_i64()), (Some(true), None));
   service.stop().await;
   let _ = std::fs::remove_dir_all(folder);

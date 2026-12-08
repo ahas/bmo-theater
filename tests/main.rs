@@ -12,6 +12,7 @@ mod orders;
 mod progress;
 mod range;
 mod realms;
+mod relations;
 mod repository;
 mod road;
 mod scan;

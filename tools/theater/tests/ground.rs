@@ -351,11 +351,7 @@ async fn a_ground_that_cannot_be_read_files_nothing() {
   let (theater, calls) = service().await;
 
   let refused = answer(
-    &call(
-      "theater_file",
-      json!({ "path": word(&scratch.mine()), "titleId": 7 }),
-      record(&address),
-    ),
+    &call("theater_file", json!({ "path": word(&scratch.mine()), "titleId": 7 }), record(&address)),
     &service_at(&theater),
   )
   .await;

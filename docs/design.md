@@ -47,9 +47,8 @@ company.
 
 Titles, libraries and playlists stand in one of two realms, never both:
 
-- **`mine`:** an account's own. Only that account reads and writes them.
-- **`organization`:** the organization's. Every account reads them. A title or a playlist in it is changed or
-  deleted by the administrator and by the account that made it.
+- **`mine`:** an account's own, owned by that account.
+- **`organization`:** the organization's, owned by the account that made it and read by its company.
 
 A position is always the viewer's own, in either realm: the same organization playlist shows each viewer
 their own progress. A playlist holds only episodes its readers can read, so an organization playlist holds
@@ -59,9 +58,26 @@ An episode, a subtitle, a burn, a share link and a grant stand in the realm of t
 belong to. A grant is the one way past the realm: the account it names watches that one episode, and reads
 nothing else of the realm by it (「Grants」).
 
-A library is registered by the administrator alone, in either realm, since registering one reads a folder
-of the host's. The titles a scan makes stand in the library's realm and belong to the account that
-registered it.
+A library is registered by any account, in either realm, from a folder inside that account's own ground: its
+home and the work folder of every agent it owns, as the agency answers it. The titles a scan makes stand in
+the library's realm and belong to the account that registered it.
+
+## Who reads and changes
+
+Who reads and changes a member is decided by the account service's relations alone, through organizations,
+users and ownership; the theater keeps no permission rule and no account stands above them.
+
+- **Every member is an object there:** a library, a title, a playlist, a subtitle and a share link as
+  `theater/<kind>:<id>`; an episode stands as its title, and a grant as a relation on `theater/episode:<id>`.
+- **Its owner is written as it is made:** the owning account in `mine`, the creator in `organization`, whose
+  company is written as a viewer. A member is made only for an account, so nothing is ownerless.
+- **A read asks `viewer`, a change asks `editor`,** and the account service's own rules answer both. Where it
+  does not answer, nothing is allowed.
+- **Members made before this rule** have their owners written as the service starts, from the account each row
+  records (its owner in `mine`, its creator in `organization`, a library's title falling back to its
+  library's), each marked in `relation_marks` once written. A row that records no account is written nothing,
+  stays out of everyone's reach and is named in the log, and a write that fails is tried again at the next
+  start.
 
 ## Libraries and scans
 
@@ -148,16 +164,18 @@ in with. The console's people directory finds the person; the theater keeps the 
 
 - **What it holds:** the episode, the account, the permission (`read` where none is given), who granted it
   and when. An episode has at most one grant to an account; granting again sets its permission.
-- **Who grants:** whoever changes the episode (「Two realms」) makes, changes and ends its grants, and reads
-  them. A grant to the account the episode already belongs to adds nothing and is not kept.
+- **Who grants:** the editors of the episode's title (「Who reads and changes」) make, change and end its
+  grants, and read them. A grant to the account the episode already belongs to adds nothing and is not kept.
+- **How it is kept:** the row, and the account's `viewer` (`read`) or `editor` (`edit`) relation on the
+  episode's object in the account service, which alone decides what it opens.
 - **What it opens:** to the signed-in account it names, the episode watched as its owner watches it: the
   episode, its stream, its poster, its subtitles and their files, and the account's own position in it. Both
   permissions open these reads alone; no write is opened by a grant, so the account does not change, delete,
   burn, subtitle, link, move or list the episode, nor reads its title, its other episodes or its burns.
 - **What it does not touch:** anyone the episode is not granted to is answered as before, as if it did not
   stand. A grant and a share link are independent; neither makes, ends nor changes the other.
-- **Where it matters:** an episode of a `mine` realm. An `organization` episode is read by every account
-  already, so a grant on one opens nothing more.
+- **Where it matters:** an episode of a `mine` realm. An `organization` episode is read by its company already,
+  so a grant on one opens nothing more to the company's people.
 - **When it ends:** when it is taken off, or with the episode.
 
 ## The file root
@@ -183,6 +201,8 @@ file.
   is rewritten to hold the baseline alone, in one transaction, and no table and no row is touched. A database
   whose record holds only part of them is refused, with the number it stopped at; it is brought to the last
   release before 1.0.0 by that release first.
+- **Migration 101** adds `relation_marks`, the members and grants whose relations are written in the account
+  service (「Who reads and changes」).
 
 ## The console
 
@@ -280,9 +300,8 @@ Korean, Japanese and Simplified Chinese:
   where never set.
 - **Subtitles:** a file added to an episode or a subtitle deleted, and a subtitle burned in, the burn's state
   told by the event stream until its clip stands under the title.
-- **The libraries,** shown to the administrator alone: a folder registered, renamed, scanned again or removed.
-  No route says whether a reader administers the theater, so the bundle asks the one route only the
-  administrator may call with a body it refuses, which makes nothing either way.
+- **The libraries:** a folder of the reader's own ground registered, and each library the reader reads renamed,
+  scanned again or removed, the service's refusal shown as any other.
 - **Sharing:** an episode and a playlist open the layer's one share dialog (bmo-ui `docs/components.md`,
   「Sharing」). Its link part makes, shows and ends the share link. Its people part stands for an episode of
   the reader's own `mine` realm where the console offers its people directory (bmo-ui
@@ -333,8 +352,8 @@ a work out of it, read a viewer's progress, and burn a subtitle in. A finished v
 and the room is sent a share link rather than the file. A work is one video the theater keeps, an episode: it
 stands on a title, the shelf that holds it, and may also stand in playlists. A move puts it under another
 title or into a playlist and never deletes anything; a delete is its own call, and a library's episode is
-neither moved nor deleted on its own. Every holder of the tool acts for the owner, and the console's realm
-rule decides who may change or delete what.
+neither moved nor deleted on its own. Each call acts for the account the receiver answers for the turn, and
+the account service's relations decide what it may read, change or delete.
 
 ## Out of scope
 

@@ -13,15 +13,13 @@ The service listens on the loopback at the address its settings name (`[server] 
 `127.0.0.1:13128`). Every route but the console face's own (「Console」) takes `Authorization: Bearer <token>`,
 one of two:
 
-- **The service token** (`[server] token`), the tool's and any program's. It acts as the administrator and
-  reaches every member by its id. It names the account it acts for with the `Owner-Key` header, as the
-  console does; a call that names none acts for no account, so it may read and write the `organization`
-  realm (recording no creator) and any member by id, but a list of the `mine` realm, a `mine` write and a
-  position are refused 422 `no-account`.
-- **The console credential** (`[console] token`), with the headers the console sets on every call it relays:
-  `Owner-Key`, the signed-in account's key, and `Owner-Role`, `administrator` or `member`. A console call with
-  no `Owner-Key` (or one longer than 200 characters), or with an `Owner-Role` that is neither, is 403
-  `forbidden`, but for the share reads, which take the credential alone (「Share links」).
+- **The service token** (`[server] token`), the tool's and any program's. It names the account it acts for
+  with the `Owner-Key` header, as the console does, and reaches nothing more than that account does; a member
+  route called with no `Owner-Key` is refused 422 `no-account`. Only it files a video or a subtitle by path.
+- **The console credential** (`[console] token`), with the `Owner-Key` the console sets on every call it
+  relays, the signed-in account's key. A console call with no `Owner-Key` (or one longer than 200 characters)
+  is 403 `forbidden`, but for the share reads, which take the credential alone (「Share links」). `Owner-Role`
+  is not read.
 
 A missing or wrong token is 401 `unauthorized`; an empty token in the settings lets no caller in by it.
 **A share token is never a bearer.** It is carried in the path of the share reads, which the console relays
@@ -30,11 +28,20 @@ for a reader with no sign-in.
 ## Realms
 
 A realm is `mine` or `organization`. A route that makes a member takes `realm` in its body; a list takes it
-in its query and, where none is given, answers both realms the caller reads. In `mine` the member belongs to
-the calling account. A member of another account's `mine` realm is answered 404 `not-found`, as if it did not
-stand, but for the reads a grant opens to the account it names (「Grants」). In `organization` every account reads; a title, a playlist, a subtitle and a share link are changed or
-deleted by the administrator and by the account that made it (`creator`), anyone else being refused 403
-`forbidden`. A library is registered, changed, scanned and deleted by the administrator alone.
+in its query and, where none is given, answers both realms. In `mine` the member belongs to the calling
+account; in `organization` to the organization, the account that made it (`creator`) owning it.
+
+**Who reads and changes a member is the account service's answer alone** (「Calls the theater makes」). Each
+library, title, playlist, subtitle and share link is an object there, `theater/<kind>:<id>` (a link's id the
+token's bytes in lowercase hex); an episode stands as its title. As a member is made its owner is written:
+the account in `mine`, the creator in `organization`, with the creator's company written as a `viewer` of an
+`organization` member. A read asks `viewer` and a change `editor`, which the account service grants by its own
+rules (an owner, an editor, a unit's relation for its people, the heads above an owner); the theater keeps no
+rule of its own and no account is above them. A member the caller does not read is 404 `not-found`, as if it
+did not stand; one it reads but does not change is 403 `forbidden`. Where the account service does not answer,
+the call is refused 502 `access-unchecked` and nothing is allowed. A list holds only the rows the account
+service names the caller a viewer of. Members made before this rule have their owners written as the service
+starts (docs/design.md, 「Who reads and changes」).
 
 ## Lists
 
@@ -68,8 +75,10 @@ scan, or null), `scanning` (whether a scan runs), `titleCount`, `episodeCount`. 
 the service can read, outside its file root; anything else is 422 `not-a-folder`. A realm already holding a
 library at the same path is 409 `conflict`. `name` is the library's own title's name (docs/design.md,
 「Libraries and scans」); where none is given, the show name most of its own folder's files share, else the
-folder's name. Registering, changing, scanning and deleting a library is the administrator's; a member is
-refused 403 `forbidden`.
+folder's name. Any account registers one, in either realm, of a folder inside its own ground, as the agency
+answers it (「Calls the theater makes」): its home and the work folder of every agent it owns; a folder outside
+it is 403 `forbidden`. Changing, scanning and deleting a library is its editors'; a scan reads the folder only
+while it still stands inside its owner's ground. A library's titles are owned as the library is.
 
 A scan is `id`, `libraryId`, `state` (`running`, `finished` or `failed`), `foundCount` (video files found),
 `addedCount` (episodes added), `changedCount` (episodes read again), `missingCount` (episodes whose file is
@@ -117,8 +126,8 @@ The list's `order` is one of:
   `name`, `label`, `season` and `number`. The bytes are written into the file root as they arrive; no ceiling
   is set on their size.
 - JSON `{path, name?, label?, season?, number?}`: `path` an absolute file the service can read on its own
-  host, which it copies into the file root. The service token and the administrator alone file by path; a
-  member is refused 403 `forbidden`.
+  host, which it copies into the file root. The service token alone files by path, for the account its
+  `Owner-Key` names; a console call is refused 403 `forbidden`.
 
 The episode takes the file's name, its media type by its extension and its size, is read with ffprobe and
 given a poster frame. `name` defaults to the file's name without its extension. A file whose extension is
@@ -142,8 +151,8 @@ disk), `hasPoster`, `subtitleCount`, `burnedFrom` (for a burned clip, `{episodeI
 otherwise), `position` (the caller's position in it, as 「Positions and progress」 answers one, or null where
 the caller has none or names no account), `granted` (true where the caller reads it by a grant alone, false
 otherwise), `posterWidth` and `posterHeight` (its poster frame's pixel size, each null where it has none or its
-size is not read yet), `creator`, `createdAt`, `changedAt`. An episode's changes are made by whoever changes its
-title.
+size is not read yet), `creator`, `createdAt`, `changedAt`. An episode's changes are made by the editors of its
+title, and filing one under a title is theirs too.
 
 `titleId` moves a `clip` episode under another title of its realm and answers it under the new title. The
 caller changes both the episode's title and the title it joins, so a caller without the right is 403
@@ -183,10 +192,9 @@ empty), `format` (`srt`, `ass`, `smi` or `vtt`), `fileName`, `cueCount`, `creato
 
 Adding one takes `multipart/form-data` (the part `file`, the subtitle under its file name, and the optional
 text parts `language`, `label` and `format`) or JSON `{path, language?, label?, format?}`, `path` a file the
-service can read on its own host (the service token and the administrator alone). `format` defaults to the
-file's extension. A format outside the four is 422 `unknown-format`; a file that converts to no cue is 422
-`no-cues`. Every account that reads the episode adds subtitles to it; deleting one is its creator's and the
-administrator's, and in `mine` the account's.
+service can read on its own host (the service token alone). `format` defaults to the file's extension. A
+format outside the four is 422 `unknown-format`; a file that converts to no cue is 422 `no-cues`. Every account
+that reads the episode adds subtitles to it, owning what it adds; deleting one is its editors' and the title's.
 
 How each format converts is docs/design.md, 「Playing」. The cues are written in WebVTT's own text form: each
 cue's start and end, then its lines; an SRT's and a WebVTT's markup is kept where WebVTT knows it (`b`, `i`,
@@ -202,7 +210,7 @@ cue's start and end, then its lines; an SRT's and a WebVTT's markup is kept wher
 
 A burn is `id`, `episodeId`, `subtitleId`, `state` (`running`, `finished` or `failed`), `clipId` (the episode
 it filed, once finished), `error` (why it failed, or null), `creator`, `startedAt`, `endedAt`. A subtitle of
-another episode is 422 `unknown-subtitle`. Whoever reads the episode burns it. The burn runs in the
+another episode is 422 `unknown-subtitle`. The title's editors burn it, since the burn files a clip under it. The burn runs in the
 background with no clock bound (「Calls the theater makes」); once ffmpeg ends well the output is filed under
 the same title as a `clip` episode named as the source episode, its label `burned: <the subtitle's label or
 language>`, its `burnedFrom` naming both. It is told by `burn.running`, then `burn.finished` with the clip's
@@ -270,12 +278,12 @@ position in is 404 `not-found`; it publishes `position.changed` with the positio
 
 A link is `token` (32 letters and digits), `episodeId` or `playlistId` (the other null), `url` (the share
 address the settings name, a `/` and the token; null where none is named), `creator`, `createdAt`,
-`expiresAt` (null for a link with no end). Every account that reads the member makes a link to it; ending one
-is its creator's and the administrator's. Naming both members or neither is 400 `bad-request`; an
+`expiresAt` (null for a link with no end). Every account that reads the member makes a link to it, owning the
+link; ending one is the link's editors' and the member's. Naming both members or neither is 400 `bad-request`; an
 `expiresAt` not in the future is 400 `bad-request`.
 
 The **share reads** open, to whoever holds a live token, what it opens and nothing else. They take either
-bearer with no `Owner-Key` and no `Owner-Role`, since the console relays them for a reader with no sign-in,
+bearer with no `Owner-Key`, since the console relays them for a reader with no sign-in,
 and are answered the same whoever asks:
 
 | Method | Path | Does |
@@ -311,17 +319,18 @@ so its head is then 404 `not-found` and a console writes no head for it.
 | PUT | `/episodes/{episodeId}/grants/{user}` | `permission` — 200, the grant |
 | DELETE | `/episodes/{episodeId}/grants/{user}` | Ends it — 204 |
 
-A grant is `user` (the account key, as the console's `Owner-Key` carries it), `permission` (`read` or `edit`),
-`grantor` (the account that granted it, empty where the service token named none) and `grantedAt`. The rule
-is docs/design.md, 「Grants」.
+A grant is `user` (the account's id, as the console's `Owner-Key` carries it), `permission` (`read` or
+`edit`), `grantor` (the account that granted it) and `grantedAt`. It is written in the account service as the
+account's `viewer` (`read`) or `editor` (`edit`) relation on the episode's own object, `theater/episode:<id>`,
+and that relation alone is what it opens. The rule is docs/design.md, 「Grants」.
 
-- **Who calls:** whoever changes the episode (「Realms」); any other reader is 403 `forbidden`, and a caller
-  who does not read the episode is 404 `not-found`, a grant giving no reach to these routes.
-- **Granting:** `users` is one or more account keys, each 1 to 200 characters; none, an empty one or a longer
-  one is 400 `bad-request`. `permission` is `read` where none is given. An account already granted takes the
+- **Who calls:** the title's editors (「Realms」); any other reader is 403 `forbidden`, and a caller who does
+  not read the episode is 404 `not-found`, a grant giving no reach to these routes.
+- **Granting:** `users` is one or more account ids; none, an empty one or one that is no account's id is 400
+  `bad-request`. `permission` is `read` where none is given. An account already granted takes the
   permission given; the account the episode belongs to in `mine` is passed over.
 - **Changing and ending:** an account the episode is not granted to is 404 `not-found`.
-- **What it opens:** to a console call whose `Owner-Key` is the grant's account, `GET /episodes/{episodeId}`,
+- **What it opens:** to a call whose `Owner-Key` is the grant's account, `GET /episodes/{episodeId}`,
   its `stream` and `poster`, `GET` and `PUT` of its `position`, `GET /episodes/{episodeId}/subtitles`, and
   `GET /subtitles/{subtitleId}`, its `.vtt` and its `original` for a subtitle of the episode, each answered as
   it is to the owner. Every other route answers that account as it answers anyone outside the realm.
@@ -349,8 +358,8 @@ for a `deleted` one (`{token}` for a link):
 A move publishes `episode.changed` with the work under its new title, and `title.changed` for the title it
 left and the one it joined.
 
-A console reader is given the `organization` realm's events and those of its own account's `mine` realm and
-positions; the service token reads every one. The service keeps the events since it started, at most the
+A reader is given the events of the members the account service names it a viewer of, and its own positions;
+a reader naming no account is 422 `no-account`. The service keeps the events since it started, at most the
 last 1000, numbered upward from its start's moment in milliseconds times 1000; a resume from before them is
 410 `gone`. A comment line keeps the stream open every fifteen seconds.
 
@@ -358,8 +367,8 @@ last 1000, numbered upward from its start's moment in milliseconds times 1000; a
 
 The theater answers bmo-project's source contract (bmo-project's `docs/api.md`, 「The source contract」), so a
 project links a title. The three reads stand under `/project-source`, each taking the service token and the reader's
-account in `Owner-Key`, and each judged as that reader's own console call would be, as a member: the reader's own
-realm's titles and the organization's, and nothing of another account's `mine`. A console call is refused 403. A
+account in `Owner-Key`, and each judged as that reader's own console call would be: the titles the account
+service names the reader a viewer of, and nothing else. A console call is refused 403. A
 title's reference is its id as text, and its one kind is `title`.
 
 | Method | Path | Does |
@@ -420,32 +429,38 @@ A work is one episode, the video the theater keeps; its title is the shelf it st
 where it stands or which playlists hold it, never whether it stands: deleting a work is its own entry, and
 the service's realm rule decides who may change or delete it.
 
-Every holder of the tool acts for the owner: the tool names the account `THEATER_ACCOUNT` holds as its
-`Owner-Key`. It reaches the service with the service token from `env/theater.env` under the data root
-(`THEATER_ADDRESS`, `THEATER_TOKEN`, `THEATER_ACCOUNT`; the same names in the call's environment come first),
-which the deployment writes before the flip with `bmo-theater tool-env` from the settings.
+The tool reaches the service with the service token from `env/theater.env` under the data root
+(`THEATER_ADDRESS`, `THEATER_TOKEN`; the same names in the call's environment come first), which the deployment
+writes before the flip with `bmo-theater tool-env` from the settings.
 
-- **A path a filing names is opened beneath the caller's own ground** (bmo-receiver's `docs/room-files.md`,
-  「Tools that take a path」, and the base library's one opening). The account the call's caller acts for is the
-  record's `ownerAccount`, and the receiver answers which folders are that account's own: its isolation home,
-  the work folder of each agent it owns, and the kept files, the pictures and the outbox of every room it stands
-  in. The file is opened beneath one of them, so nothing outward is followed and a link laid inside a folder
-  leads nowhere out, and what the entry hands the service is the place that opened file stands at. A path beyond
-  the ground is refused `path-outside: the path is not one of the caller's own`, which says nothing of whether
-  the file stands, and nothing is asked of the service for it.
-- **Three hands keep the machine whole**, and their paths go to the service as they were named, as they always
-  did: a record naming no account (a person's own step on their own machine), a run carrying the job runner's
-  `BMO_TASK_LOCKED`, and an account the receiver answers as the platform administrator's. A registered library
-  folder is the service's own reading of a folder the settings name, and stands outside this rule. Where no unit
-  can answer which folders are the account's own, the call is refused `ground-unknown` and nothing is filed.
+- **Every call acts for the account the receiver answers for the turn**, sent as its `Owner-Key`, so it
+  reaches what that account reaches and nothing more (「Realms」). The receiver is asked once a call, for the
+  turn's supervisor, at `GET /acting-account?supervisor=`; it answers the `account` and the `folders` that are
+  that account's own (bmo-receiver's `docs/room-files.md`, 「Tools that take a path」). A call that names no
+  supervisor, finds no receiver, or is answered no account is refused `ground-unknown`, and nothing is asked of
+  the service.
+- **A path a filing names is opened beneath those folders** by the base library's one opening, so nothing
+  outward is followed and a link laid inside a folder leads nowhere out, and what the entry hands the service
+  is the place that opened file stands at. A path beyond them is refused `path-outside: the path is not one of
+  the caller's own`, which says nothing of whether the file stands; an answer holding no folder refuses a
+  filing `ground-unknown`. No hand of the tool's own reaches further.
 - **The receiver is read from the call's own record first**, then the environment the host handed, then
   `env/receiver.env` under the data root (`RECEIVER_ADDRESS`, `RECEIVER_TOKEN`) — the order the data root itself
-  is read in — and it is asked once, for the turn's supervisor, by a call that names a path. A call that names
-  none reaches no receiver at all.
+  is read in.
 
 ## Calls the theater makes
 
-The theater calls no other unit. It runs two commands, each named by the settings (`[media] ffprobe` and
+The theater calls two other units, each on the road bmo-app-transport gives a unit standing on this machine
+and with no clock bound; a call either does not answer is refused 502 `access-unchecked`:
+
+- **The account service** (bmo-web), its address and token `WEB_ADDRESS` and `WEB_TOKEN` of the process's
+  environment, else of the data root's `env/web.env`: `POST /relations/check` and `/relations/checks` to judge
+  a call, `PUT` and `DELETE /relations` to write and take back an owner or a grant, and `GET /users/{id}/unit`
+  for the company an account stands in.
+- **The agency** (`[agency] address`, `[agency] token`): `GET /person-ground/{account}`, the folders that are an
+  account's own, which a library's folder must stand inside.
+
+It runs two commands, each named by the settings (`[media] ffprobe` and
 `[media] ffmpeg`), each waited on however long it takes:
 
 | What | Command |
@@ -461,11 +476,13 @@ file and refuses a filed one (`not-a-video`).
 ## Codes
 
 Beside the common codes of bmo-chat's `docs/conventions.md` (`bad-request`, `unauthorized`, `forbidden`,
-`no-route`, `not-found`, `conflict`, `gone`, `failed`), each answered 422:
+`no-route`, `not-found`, `conflict`, `gone`, `failed`), the theater answers `access-unchecked`, 502, where a
+standing the account service or a ground the agency answers could not be read, so nothing is allowed; and
+these, each answered 422:
 
 | Code | When |
 |---|---|
-| `no-account` | a `mine` list or write, or a position, on a call that names no account |
+| `no-account` | a member route, a list or a position on a call that names no account |
 | `no-text` | a project source read of a title, which holds videos and no text |
 | `not-a-folder` | a library's path that is not an absolute folder the service reads, or one inside its file root |
 | `not-a-video` | a filed file whose extension is no video's or in which ffprobe finds no video |
@@ -481,7 +498,8 @@ Beside the common codes of bmo-chat's `docs/conventions.md` (`bad-request`, `una
 
 - `bmo-theater serve` brings the database to its schema, fails the scans and burns a stop cut short, and
   answers the routes until it is told to stop; behind them it reads the size of every poster kept before its
-  size was read, with ffprobe, one at a time.
+  size was read, with ffprobe, one at a time, and writes the owner of every member whose relations are not yet
+  written (docs/design.md, 「Who reads and changes」).
 - `bmo-theater migrate` brings the database the settings name to the schema the binary carries, and ends.
 - `bmo-theater health` ends 0 where the service its settings name answers ready.
 - `bmo-theater openapi` prints the OpenAPI document, which `docs/openapi.json` holds.
@@ -509,4 +527,4 @@ the environment.
 | `files` | `root` | the file root (docs/design.md, 「The file root」); made where it does not stand |
 | `media` | `ffmpeg`, `ffprobe` | the commands run (「Calls the theater makes」) |
 | `share` | `address` | the address a link's `url` stands under, the console's share screen; empty, a link has no `url` and no share head |
-| `tool` | `account` | the account the tool acts for, written into `env/theater.env` as `THEATER_ACCOUNT` |
+| `agency` | `address`, `token` | the agency's control address and token, asked for an account's own ground |

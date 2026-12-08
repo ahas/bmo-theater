@@ -24,7 +24,7 @@ async fn a_link_opens_what_it_names_and_nothing_else() {
   let (status, refused) = service
     .member(MEMBER_B, Method::POST, "/shares", Some(json!({ "episodeId": private })))
     .await;
-  assert_eq!((status, refused["code"].as_str()), (404, Some("not-found")));
+  assert_eq!((status, refused["code"].as_str()), (404, Some("not-found")), "{refused}");
   let (status, refused) = service
     .member(
       MEMBER_B,
@@ -92,7 +92,7 @@ async fn a_link_opens_what_it_names_and_nothing_else() {
     .await;
   assert_eq!(listed["items"].as_array().unwrap().len(), 1);
   let (status, _) = service.member(MEMBER_A, Method::DELETE, &format!("/shares/{token}"), None).await;
-  assert_eq!(status, 403, "only its creator and the administrator end a link");
+  assert_eq!(status, 403, "only its creator and an editor of what it shares end a link");
   let (status, _) = service.member(MEMBER_B, Method::DELETE, &format!("/shares/{token}"), None).await;
   assert_eq!(status, 204);
   assert_eq!(service.shared(&format!("/shares/{token}"), &[]).await.status().as_u16(), 404);

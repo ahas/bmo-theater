@@ -130,9 +130,7 @@ impl Caller {
     let account = self.account()?.to_owned();
     match realm {
       Some(Realm::Mine) => {
-        query
-          .push(format!("{alias}.realm = 'mine' AND {alias}.owner = "))
-          .push_bind(account);
+        query.push(format!("{alias}.realm = 'mine' AND {alias}.owner = ")).push_bind(account);
       }
       Some(Realm::Organization) => {
         query.push(format!("{alias}.realm = 'organization'"));

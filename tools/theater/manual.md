@@ -2,7 +2,8 @@
 
 The theater keeps videos as titles (`show`, `film`, `clip`) made of episodes. A work is one episode; its title is
 the shelf it is on, and playlists may also hold it. Titles and playlists are in a realm: `mine` (the owner's) or
-`organization`. Every entry acts for the owner. Ids are integers. Each answer has a text summary and the same data
+`organization`. Every entry acts for the account the turn acts as, which the receiver answers, and reaches what
+that account may read and change. Ids are integers. Each answer has a text summary and the same data
 as JSON.
 
 ## Entries
@@ -31,8 +32,8 @@ Notes:
 - A filed video or subtitle is read from a folder that is yours: your home, your own work folder, or a room you
   stand in. The receiver answers which folders those are for the turn the call runs in; no hand of the tool's own
   reaches beyond them. Name a file anywhere else and the call is refused `path-outside`, which says nothing about
-  the file itself; `ground-unknown` means the receiver answered no ground of yours — the call ran outside a turn,
-  or no unit could answer — so nothing was filed.
+  the file itself; `ground-unknown` means the receiver answered no account or no folder of yours — the call ran
+  outside a turn, or no unit could answer — so nothing was asked.
 - `theater_work_rename` changes the name in place; nothing is filed again.
 - `theater_work_move` deletes nothing: the file, subtitles, positions and playlists stay. Only filed and burned
   works move under another title; to remove a work use `theater_work_delete`.
@@ -63,12 +64,13 @@ parentheses.
 | `No work ... stands at place ...` / `Playlist ... does not hold work ...` | Show the playlist's `episodeIds` and pass the right `at` or `episodeId`. |
 | `not-a-file` | Pass an absolute path of a file that exists on this host. |
 | `path-outside: the path is not one of the caller's own` | The file stands outside the folders that are yours; move it into your own folder, or have its owner file it. |
-| `ground-unknown: ...` | No unit answered which folders are yours; name the receiver in the call's environment or under the data root, or file the words yourself. |
+| `ground-unknown: ...` | No unit answered whom the call acts for or which folders are yours; run the call inside a turn, with the receiver named in its environment or under the data root. |
 | `not-a-video` | The file is no video; check the file. |
 | `unknown-format` / `no-cues` | Use an `srt`, `ass`, `smi` or `vtt` file with cues. |
 | `unknown-subtitle` | Take `subtitleId` from `theater_show` with that `episodeId`. |
 | `unknown-episode` / `unknown-title` / `not-found` | Find the right id with `theater_titles` and `theater_show`. |
 | `not-in-realm` | Keep the episode, title and playlist in one realm. |
 | `conflict` | A library's work cannot be moved or deleted; tell the owner. |
-| `forbidden` | The owner's account may not change it; tell the owner. |
+| `forbidden` | The account the turn acts as may not change it; tell the owner. |
+| `access-unchecked` | The account service could not be asked, so nothing was allowed; try again later or tell the owner. |
 | address or token is set nowhere / could not be reached | The theater is down or not deployed; tell the owner and stop. |

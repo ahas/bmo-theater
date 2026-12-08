@@ -72,7 +72,8 @@ async fn a_blank_database_gets_the_baseline_whole() {
 }
 
 #[tokio::test]
-async fn an_install_at_the_last_release_before_the_baseline_has_its_record_rewritten_and_the_later_ones_run() {
+async fn an_install_at_the_last_release_before_the_baseline_has_its_record_rewritten_and_the_later_ones_run()
+ {
   let (name, pool) = installed(BEFORE.len()).await;
   let (laid_name, laid) = blank().await;
   sqlx::raw_sql(SCHEMA).execute(&laid).await.unwrap();

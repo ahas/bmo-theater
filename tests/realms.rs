@@ -1,5 +1,6 @@
-//! The two realms: an account's own titles and playlists read by it alone, the organization's by every account and
-//! changed by the administrator and their creator; the service token naming its account; and the guard.
+//! The two realms: an account's own titles and playlists read by it alone, the organization's by every account of
+//! its company and changed by those the account service names its editors; the service token naming its account;
+//! and the guard.
 
 use reqwest::Method;
 use serde_json::json;
@@ -15,19 +16,13 @@ async fn every_route_is_guarded() {
   };
   assert_eq!(code(None, &[]).await, (401, "unauthorized".to_owned()));
   assert_eq!(code(Some("wrong"), &[]).await, (401, "unauthorized".to_owned()));
-  assert_eq!(code(Some(CONSOLE), &[("Owner-Role", "member")]).await, (403, "forbidden".to_owned()));
-  assert_eq!(code(Some(CONSOLE), &[("Owner-Key", "2")]).await, (403, "forbidden".to_owned()));
-  assert_eq!(
-    code(Some(CONSOLE), &[("Owner-Key", "2"), ("Owner-Role", "guest")]).await,
-    (403, "forbidden".to_owned())
-  );
+  assert_eq!(code(Some(CONSOLE), &[]).await, (403, "forbidden".to_owned()));
   let long = "k".repeat(201);
-  assert_eq!(
-    code(Some(CONSOLE), &[("Owner-Key", &long), ("Owner-Role", "member")]).await,
-    (403, "forbidden".to_owned())
-  );
-  assert_eq!(code(Some(CONSOLE), &[("Owner-Key", "2"), ("Owner-Role", "member")]).await.0, 200);
-  assert_eq!(code(Some(TOKEN), &[]).await.0, 200);
+  assert_eq!(code(Some(CONSOLE), &[("Owner-Key", &long)]).await, (403, "forbidden".to_owned()));
+  // A role the call carries is no standing: the key alone names the account, and the relations judge it.
+  assert_eq!(code(Some(CONSOLE), &[("Owner-Key", "2"), ("Owner-Role", "administrator")]).await.0, 200);
+  assert_eq!(code(Some(CONSOLE), &[("Owner-Key", "2")]).await.0, 200);
+  assert_eq!(code(Some(TOKEN), &[]).await, (422, "no-account".to_owned()));
   let (status, refusal) = service.service(Method::GET, "/nowhere/at/all", None).await;
   assert_eq!((status, refusal["code"].as_str()), (404, Some("no-route")));
   service.stop().await;
@@ -69,8 +64,16 @@ async fn an_accounts_own_titles_are_its_alone() {
     .member(MEMBER_B, Method::PATCH, &format!("/titles/{shared}"), Some(json!({ "name": "Taken" })))
     .await;
   assert_eq!((status, refused["code"].as_str()), (403, Some("forbidden")));
+  service
+    .directory
+    .grant(&format!("user:{MEMBER_B}"), "editor", &format!("theater/title:{shared}"));
   let (status, renamed) = service
-    .admin(Method::PATCH, &format!("/titles/{shared}"), Some(json!({ "name": "Team Reels" })))
+    .member(
+      MEMBER_B,
+      Method::PATCH,
+      &format!("/titles/{shared}"),
+      Some(json!({ "name": "Team Reels" })),
+    )
     .await;
   assert_eq!((status, renamed["name"].as_str()), (200, Some("Team Reels")));
   let (status, _) = service
@@ -83,16 +86,19 @@ async fn an_accounts_own_titles_are_its_alone() {
     .await;
   assert_eq!(status, 200);
 
+  // The service token reads for the account it names, and for nobody nothing.
   let (status, refused) = service.service(Method::GET, "/titles?realm=mine", None).await;
   assert_eq!((status, refused["code"].as_str()), (422, Some("no-account")));
-  let (_, organization) = service.service(Method::GET, "/titles", None).await;
-  assert_eq!(ids(&organization), [shared]);
+  let (status, refused) = service.service(Method::GET, &format!("/titles/{mine}"), None).await;
+  assert_eq!((status, refused["code"].as_str()), (422, Some("no-account")));
   let (_, named) = service
     .ask(Method::GET, "/titles?realm=mine", Some(TOKEN), &[("Owner-Key", MEMBER_A)], None)
     .await;
   assert_eq!(ids(&named), [mine]);
-  let (status, _) = service.service(Method::GET, &format!("/titles/{mine}"), None).await;
-  assert_eq!(status, 200, "the service token reads every member by id");
+  let (status, _) = service
+    .ask(Method::GET, &format!("/titles/{mine}"), Some(TOKEN), &[("Owner-Key", MEMBER_B)], None)
+    .await;
+  assert_eq!(status, 404, "the service token reads no more than the account it names");
 
   let (_, found) = service.member(MEMBER_B, Method::GET, "/titles?q=reel", None).await;
   assert_eq!(ids(&found), [shared]);
@@ -215,28 +221,32 @@ async fn every_list_route_answers_only_what_its_reader_reads() {
     .await;
   assert_eq!((status, links["items"].as_array().unwrap().len()), (200, 1));
 
-  // The administrator's view stands whole: the organization's rows and his own, and no other account's.
-  let (status, admin_reel) = service
-    .admin(
+  // An account every relation is answered for still lists the organization's rows and its own, and no other
+  // account's own.
+  let office = "9";
+  service.directory.crown(office);
+  let (status, office_reel) = service
+    .member(
+      office,
       Method::POST,
       "/playlists",
       Some(json!({ "realm": "mine", "name": "Office Reel", "episodeIds": [first] })),
     )
     .await;
   assert_eq!(status, 201);
-  let admin_reel = admin_reel["id"].as_i64().unwrap();
-  let (_, playlists) = service.admin(Method::GET, "/playlists", None).await;
-  assert_eq!(ids(&playlists), [a_team, admin_reel]);
-  let (_, titles) = service.admin(Method::GET, "/titles", None).await;
+  let office_reel = office_reel["id"].as_i64().unwrap();
+  let (_, playlists) = service.member(office, Method::GET, "/playlists", None).await;
+  assert_eq!(ids(&playlists), [a_team, office_reel]);
+  let (_, titles) = service.member(office, Method::GET, "/titles", None).await;
   assert_eq!(ids(&titles), [team]);
 
-  // The service token reads the realm of the account it names, and the organization's alone for nobody.
+  // The service token reads the realm of the account it names, and nothing for nobody.
   let (_, named) = service
     .ask(Method::GET, "/playlists?realm=mine", Some(TOKEN), &[("Owner-Key", MEMBER_A)], None)
     .await;
   assert_eq!(ids(&named), [a_mine]);
-  let (_, alone) = service.service(Method::GET, "/playlists", None).await;
-  assert_eq!(ids(&alone), [a_team]);
+  let (status, alone) = service.service(Method::GET, "/playlists", None).await;
+  assert_eq!((status, alone["code"].as_str()), (422, Some("no-account")));
   service.stop().await;
 }
 

@@ -294,14 +294,18 @@ async fn a_work_is_renamed_moved_and_deleted() {
   .await;
   assert!(!renamed.is_error, "{}", renamed.text());
   assert!(renamed.text().contains("Introduction"), "{}", renamed.text());
-  let moved = answer(&stand.handed("theater_work_move", json!({ "episodeId": 3, "titleId": 7 })), &service).await;
+  let moved =
+    answer(&stand.handed("theater_work_move", json!({ "episodeId": 3, "titleId": 7 })), &service).await;
   assert!(!moved.is_error, "{}", moved.text());
   assert_eq!(moved.structured.as_ref().unwrap()["titleId"], 7);
   let added =
     answer(&stand.handed("theater_work_move", json!({ "episodeId": 3, "playlistId": 6 })), &service).await;
   assert!(!added.is_error, "{}", added.text());
-  let removed =
-    answer(&stand.handed("theater_playlist_remove", json!({ "playlistId": 6, "episodeId": 3 })), &service).await;
+  let removed = answer(
+    &stand.handed("theater_playlist_remove", json!({ "playlistId": 6, "episodeId": 3 })),
+    &service,
+  )
+  .await;
   assert!(!removed.is_error, "{}", removed.text());
   let deleted = answer(&stand.handed("theater_work_delete", json!({ "episodeId": 3 })), &service).await;
   assert!(!deleted.is_error, "{}", deleted.text());
@@ -327,8 +331,11 @@ async fn a_work_is_renamed_moved_and_deleted() {
 
   let nowhere = answer(&stand.handed("theater_work_move", json!({ "episodeId": 3 })), &service).await;
   assert!(nowhere.is_error);
-  let missing =
-    answer(&stand.handed("theater_playlist_remove", json!({ "playlistId": 6, "episodeId": 9 })), &service).await;
+  let missing = answer(
+    &stand.handed("theater_playlist_remove", json!({ "playlistId": 6, "episodeId": 9 })),
+    &service,
+  )
+  .await;
   assert!(missing.is_error);
   let wrong_place = answer(
     &stand.handed("theater_playlist_remove", json!({ "playlistId": 6, "episodeId": 9, "at": 0 })),

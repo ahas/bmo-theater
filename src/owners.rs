@@ -40,7 +40,10 @@ const MEMBERS: [(&str, &str); 5] = [
     "SELECT 'theater/subtitle:' || s.id AS object, 'mine' AS realm, s.creator AS owner, s.creator \
      FROM subtitles s",
   ),
-  ("share", "SELECT s.token AS object, 'mine' AS realm, s.creator AS owner, s.creator FROM shares s"),
+  (
+    "share",
+    "SELECT s.token AS object, 'mine' AS realm, s.creator AS owner, s.creator FROM shares s",
+  ),
 ];
 
 /// The pass, run once as the service starts, beside its routes.
@@ -100,7 +103,10 @@ async fn marked(app: &App, mark: &str) -> bool {
 }
 
 async fn write_grants(app: &App, unowned: &mut Vec<String>) {
-  let rows = match sqlx::query("SELECT episode_id, account, permission FROM grants").fetch_all(&app.pool).await {
+  let rows = match sqlx::query("SELECT episode_id, account, permission FROM grants")
+    .fetch_all(&app.pool)
+    .await
+  {
     Ok(rows) => rows,
     Err(why) => {
       eprintln!("bmo-theater: the grants could not be read for their relations: {why}");

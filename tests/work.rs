@@ -4,11 +4,11 @@
 use reqwest::Method;
 use serde_json::json;
 
-use crate::support::{MEMBER_A, MEMBER_B, Service};
+use crate::support::{COMPANY, MEMBER_A, MEMBER_B, Service};
 
-/// A title of the organization's, made by one account.
+/// A title of the organization's, made by one account, its relations written as the service writes them.
 async fn team_title(service: &Service, creator: &str, name: &str) -> i64 {
-  sqlx::query_scalar(
+  let id: i64 = sqlx::query_scalar(
     "INSERT INTO titles (realm, owner, creator, name, kind, created_at, changed_at) \
      VALUES ('organization', '', $1, $2, 'show', 1, 1) RETURNING id",
   )
@@ -16,10 +16,14 @@ async fn team_title(service: &Service, creator: &str, name: &str) -> i64 {
   .bind(name)
   .fetch_one(&service.pool)
   .await
-  .unwrap()
+  .unwrap();
+  let object = format!("theater/title:{id}");
+  service.directory.grant(&format!("user:{creator}"), "owner", &object);
+  service.directory.grant(&format!("unit:{COMPANY}"), "viewer", &object);
+  id
 }
 
-/// A library's episode, indexed from a file in the library's folder.
+/// A library's episode, indexed from a file in the library's folder, its title owned by the first member.
 async fn library_episode(service: &Service) -> i64 {
   let library: i64 = sqlx::query_scalar(
     "INSERT INTO libraries (realm, owner, creator, name, path, created_at) \
@@ -36,6 +40,9 @@ async fn library_episode(service: &Service) -> i64 {
   .fetch_one(&service.pool)
   .await
   .unwrap();
+  service
+    .directory
+    .grant(&format!("user:{MEMBER_A}"), "owner", &format!("theater/title:{title}"));
   sqlx::query_scalar(
     "INSERT INTO episodes (title_id, kind, library_id, season, number, name, path, file_name, media_type, \
        byte_count, modified_at, duration_ms, creator, created_at, changed_at) \
@@ -118,16 +125,22 @@ async fn a_work_moves_only_within_its_realm_and_never_off_a_library() {
 
   let indexed = library_episode(&service).await;
   let (status, refused) = service
-    .admin(Method::PATCH, &format!("/episodes/{indexed}"), Some(json!({ "titleId": organization })))
+    .member(
+      MEMBER_A,
+      Method::PATCH,
+      &format!("/episodes/{indexed}"),
+      Some(json!({ "titleId": organization })),
+    )
     .await;
   assert_eq!((status, refused["code"].as_str()), (409, Some("conflict")), "{refused}");
-  let (status, refused) = service.admin(Method::DELETE, &format!("/episodes/{indexed}"), None).await;
+  let (status, refused) =
+    service.member(MEMBER_A, Method::DELETE, &format!("/episodes/{indexed}"), None).await;
   assert_eq!((status, refused["code"].as_str()), (409, Some("conflict")), "{refused}");
   service.stop().await;
 }
 
 #[tokio::test]
-async fn only_a_title_s_creator_or_the_administrator_changes_its_works() {
+async fn only_an_editor_of_a_title_changes_its_works() {
   let service = Service::start().await;
   let a_show = team_title(&service, MEMBER_A, "A Show").await;
   let b_show = team_title(&service, MEMBER_B, "B Show").await;
@@ -139,7 +152,7 @@ async fn only_a_title_s_creator_or_the_administrator_changes_its_works() {
   assert_eq!((status, refused["code"].as_str()), (403, Some("forbidden")), "{refused}");
   assert_eq!(
     refused["error"].as_str(),
-    Some("Only the administrator and its creator change this episode.")
+    Some("The account service names this account no editor of this episode.")
   );
 
   let (status, refused) = service
@@ -153,18 +166,29 @@ async fn only_a_title_s_creator_or_the_administrator_changes_its_works() {
   assert_eq!((status, refused["code"].as_str()), (403, Some("forbidden")), "{refused}");
   assert_eq!(
     refused["error"].as_str(),
-    Some("Only the administrator and its creator change this title.")
+    Some("The account service names this account no editor of this title.")
   );
 
   let (status, refused) =
     service.member(MEMBER_B, Method::DELETE, &format!("/episodes/{work}"), None).await;
   assert_eq!((status, refused["code"].as_str()), (403, Some("forbidden")), "{refused}");
 
+  // An editor of both titles the account service names moves the work and deletes it.
+  for title in [a_show, b_show] {
+    service
+      .directory
+      .grant(&format!("user:{MEMBER_B}"), "editor", &format!("theater/title:{title}"));
+  }
   let (status, _) = service
-    .admin(Method::PATCH, &format!("/episodes/{work}"), Some(json!({ "titleId": b_show })))
+    .member(
+      MEMBER_B,
+      Method::PATCH,
+      &format!("/episodes/{work}"),
+      Some(json!({ "titleId": b_show })),
+    )
     .await;
   assert_eq!(status, 200);
-  let (status, _) = service.admin(Method::DELETE, &format!("/episodes/{work}"), None).await;
+  let (status, _) = service.member(MEMBER_B, Method::DELETE, &format!("/episodes/{work}"), None).await;
   assert_eq!(status, 204);
   service.stop().await;
 }

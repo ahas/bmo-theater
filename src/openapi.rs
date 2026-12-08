@@ -155,8 +155,9 @@ fn error_answer(error: &Schema, codes: &[&str]) -> Value {
 impl Route {
   fn operation(self, error: &Schema) -> Value {
     let mut codes = vec!["unauthorized"];
+    // A screen route acts for the account its Owner-Key names and is judged by the account service's relations.
     if matches!(self.reach, Reach::Screen) {
-      codes.push("forbidden");
+      codes.extend(["forbidden", "no-account", "access-unchecked"]);
     }
     codes.extend(self.codes);
     codes.sort_by_key(|code| CODES.iter().position(|(name, ..)| name == code));
@@ -373,8 +374,8 @@ fn routes(g: &mut SchemaGenerator) -> Vec<Route> {
       "/libraries",
       "createLibrary",
       "libraries",
-      "Register a folder as a library; its first scan starts. A platform administrator's, by the account \
-       service's answer.",
+      "Register a folder of the caller's own ground, as the agency answers it, as a library; its first scan \
+       starts.",
       vec![],
       json_body::<NewLibrary>(g),
       vec![(201, content::<Library>(g))],
@@ -396,7 +397,7 @@ fn routes(g: &mut SchemaGenerator) -> Vec<Route> {
       "/libraries/{libraryId}",
       "changeLibrary",
       "libraries",
-      "Rename a library. A platform administrator's, by the account service's answer.",
+      "Rename a library. Its editors', by the account service's answer.",
       vec![library()],
       json_body::<LibraryChange>(g),
       vec![(200, content::<Library>(g))],
@@ -407,8 +408,8 @@ fn routes(g: &mut SchemaGenerator) -> Vec<Route> {
       "/libraries/{libraryId}",
       "deleteLibrary",
       "libraries",
-      "Remove a library and everything indexed from it; its files stay. A platform administrator's, by the \
-       account service's answer.",
+      "Remove a library and everything indexed from it; its files stay. Its editors', by the account \
+       service's answer.",
       vec![library()],
       None,
       vec![(204, None)],
@@ -419,8 +420,7 @@ fn routes(g: &mut SchemaGenerator) -> Vec<Route> {
       "/libraries/{libraryId}/scans",
       "startScan",
       "libraries",
-      "Start a scan of a library, or answer the one running. A platform administrator's, by the account \
-       service's answer.",
+      "Start a scan of a library, or answer the one running. Its editors', by the account service's answer.",
       vec![library()],
       None,
       vec![(201, content::<Scan>(g)), (200, content::<Scan>(g))],
