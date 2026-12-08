@@ -6,13 +6,12 @@ import type { Burn, Episode, Grant, Library, Permission, Playlist, Position, Pro
 // A stand-in of the theater service's routes the screens call (`docs/api.md`), served on the loopback for the
 // length of a test: titles and playlists in two realms, episodes with the caller's positions, subtitles and
 // burns, progress with the next episode, share links and their reads, an episode's grants, and libraries the
-// administrator alone registers. A write on a member named in `refused` is refused 403 `forbidden`, as one on
-// another account's organization member is. It is disposable, so a test holding it by `using` takes it down as its
-// body ends, past the test's bound too.
+// console registers, each act answered as the service answers it. A write on a member named in `refused` is
+// refused 403 `forbidden`, as one on another account's organization member is. It is disposable, so a test
+// holding it by `using` takes it down as its body ends, past the test's bound too.
 
 export interface StandIn extends Disposable {
   url: string;
-  role: "administrator" | "member";
   titles: Title[];
   episodes: Episode[];
   playlists: Playlist[];
@@ -104,9 +103,8 @@ function progressOf(ids: number[], episodes: Episode[], positions: Map<number, P
   return { items, doneCount: items.filter((item) => item.done).length, next, nextSeconds, upNext: next, upNextSeconds: nextSeconds };
 }
 
-export function startStandIn(seed: Partial<Pick<StandIn, "titles" | "episodes" | "playlists" | "subtitles" | "shares" | "libraries" | "role">> = {}): StandIn {
+export function startStandIn(seed: Partial<Pick<StandIn, "titles" | "episodes" | "playlists" | "subtitles" | "shares" | "libraries">> = {}): StandIn {
   const state = {
-    role: seed.role ?? "member",
     titles: [...(seed.titles ?? [])],
     episodes: [...(seed.episodes ?? [])],
     playlists: [...(seed.playlists ?? [])],
@@ -413,9 +411,8 @@ export function startStandIn(seed: Partial<Pick<StandIn, "titles" | "episodes" |
         }
       }
 
-      // ---- Libraries: the administrator's alone, refused before the body is read.
+      // ---- Libraries: the rows, and a registration the service answers as its own standing allows.
       if (head === "libraries" && parts.length === 1 && method === "GET") return list(state.libraries);
-      if (head === "libraries" && method !== "GET" && state.role !== "administrator") return refusal(403, "forbidden", "The administrator's alone.");
       if (head === "libraries" && parts.length === 1 && method === "POST") {
         if (typeof body.path !== "string" || typeof body.realm !== "string") return refusal(400, "bad-request", "A library takes a path and a realm.");
 

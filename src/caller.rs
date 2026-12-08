@@ -1,5 +1,7 @@
-//! Who calls (`docs/api.md`, 「Callers」, 「Realms」): the service token, or the console with a reader's key and
-//! role, and what each may read and change of a member standing in a realm.
+//! Who calls (`docs/api.md`, 「Callers」, 「Realms」): the service token, or the console with a reader's key, and
+//! what each may read and change of a member standing in a realm. What a member stands in is the theater's own
+//! record of it — its realm, its owner and its creator; the one standing read from outside is a platform
+//! administrator's, and the account service's relation store answers it (`crate::relations`).
 
 use axum::http::{HeaderMap, header};
 use sqlx::{Postgres, QueryBuilder};
@@ -18,8 +20,6 @@ pub struct Caller {
   pub service: bool,
   /// The account the call acts for.
   pub account: Option<String>,
-  /// Whether it acts as the administrator.
-  pub administrator: bool,
 }
 
 /// Where a member stands: its realm, the account owning it in `mine` (empty in `organization`), and who made it.
@@ -58,7 +58,8 @@ pub fn credential(settings: &Settings, headers: &HeaderMap) -> Result<bool, ApiE
   }
 }
 
-/// The caller of a route the screens use: the service, or the console with a reader's key and role.
+/// The caller of a route the screens use: the service, or the console with a reader's key. The console's
+/// `Owner-Role` is not read: a standing is never taken off a header the call carries.
 pub fn caller(settings: &Settings, headers: &HeaderMap) -> Result<Caller, ApiError> {
   let service = credential(settings, headers)?;
   let key = header_text(headers, "owner-key");
@@ -69,19 +70,12 @@ pub fn caller(settings: &Settings, headers: &HeaderMap) -> Result<Caller, ApiErr
     return Ok(Caller {
       service: true,
       account: key.map(str::to_owned),
-      administrator: true,
     });
   }
   let key = key.ok_or_else(|| ApiError::forbidden("The call carries no Owner-Key."))?;
-  let administrator = match header_text(headers, "owner-role") {
-    Some("administrator") => true,
-    Some("member") => false,
-    _ => return Err(ApiError::forbidden("The call carries no Owner-Role of administrator or member.")),
-  };
   Ok(Caller {
     service: false,
     account: Some(key.to_owned()),
-    administrator,
   })
 }
 
@@ -119,13 +113,13 @@ impl Caller {
     }
   }
 
-  /// Whether it changes a member standing so: in `mine` its owner, in `organization` the administrator and its
-  /// creator.
+  /// Whether it changes a member standing so: in `mine` its owner, in `organization` its creator, and the
+  /// service's own credential every one.
   pub fn changes(&self, standing: &Standing) -> bool {
     self.reads(standing)
       && match standing.realm {
         Realm::Mine => true,
-        Realm::Organization => self.administrator || self.account.as_deref() == Some(&standing.creator),
+        Realm::Organization => self.service || self.account.as_deref() == Some(&standing.creator),
       }
   }
 
@@ -135,17 +129,8 @@ impl Caller {
       Ok(())
     } else {
       Err(ApiError::forbidden(format!(
-        "Only the administrator and its creator change this {what}."
+        "Only its owner or creator changes this {what}."
       )))
-    }
-  }
-
-  /// `forbidden` where it is not the administrator.
-  pub fn may_administer(&self, what: &str) -> Result<(), ApiError> {
-    if self.administrator {
-      Ok(())
-    } else {
-      Err(ApiError::forbidden(format!("Only the administrator {what}.")))
     }
   }
 

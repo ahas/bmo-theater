@@ -21,7 +21,8 @@ const KIND: &str = "title";
 /// The most a find answers.
 const FIND_MOST: i64 = 50;
 
-/// The reader a source call names, as a member of no administration: the service token and `Owner-Key`.
+/// The reader a source call names: the service token and `Owner-Key`, judged as the reader's own console call
+/// would be.
 fn reader(app: &crate::app::App, headers: &HeaderMap) -> Answer<Caller> {
   if !credential(&app.settings, headers)? {
     return Err(ApiError::forbidden("A project source read takes the service token."));
@@ -32,7 +33,6 @@ fn reader(app: &crate::app::App, headers: &HeaderMap) -> Answer<Caller> {
   Ok(Caller {
     service: false,
     account: Some(key.to_owned()),
-    administrator: false,
   })
 }
 

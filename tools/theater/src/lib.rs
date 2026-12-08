@@ -35,16 +35,14 @@ pub const DATA_ROOT_VARIABLE: &str = "BMO_DATA_DIR";
 /// The env file under the data root the service's address, token and account are read from.
 pub const ENV_FILE: &str = "env/theater.env";
 
-/// One session's record, as much of it as the tool reads.
+/// One session's record, as much of it as the tool reads. The record's account is not among them: whom a
+/// filing acts for, and which folders are its own, is the receiver's answer for the turn the call names
+/// (`ground`).
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Session {
   #[serde(default)]
   pub variables: BTreeMap<String, String>,
-  /// The account the caller of this call acts as, which decides how far a path it names is opened; none where
-  /// the record names none, which is the deployment's own hand (`ground`).
-  #[serde(default)]
-  pub owner_account: Option<String>,
 }
 
 /// One call handed by the host.

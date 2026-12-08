@@ -1,17 +1,22 @@
 //! What the tests share: a database of each test's own on the test server, the service started over it in this
-//! process with a file root of its own, calls of its routes, rows seeded straight into its tables, and videos
-//! made with ffmpeg where it is installed.
+//! process with a file root of its own, calls of its routes, rows seeded straight into its tables, an account
+//! service's stand-in answering the relation checks the service makes, and videos made with ffmpeg where it is
+//! installed.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::str::FromStr;
-use std::sync::OnceLock;
+use std::sync::{Arc, Mutex, OnceLock};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
+use axum::extract::State;
+use axum::http::{HeaderMap, StatusCode};
+use axum::routing::post;
+use axum::{Json, Router};
 use bmo_theater::settings::Settings;
 use reqwest::Method;
-use serde_json::Value;
+use serde_json::{Value, json};
 use sqlx::postgres::{PgConnectOptions, PgConnection};
 use sqlx::{Connection, Executor, PgPool};
 use tokio::sync::oneshot;
@@ -20,10 +25,9 @@ use tokio::sync::oneshot;
 pub const TOKEN: &str = "service-token";
 /// The console's credential.
 pub const CONSOLE: &str = "console-token";
-/// Two accounts, and the administrator's.
+/// Two accounts the tests act for; a third is any other key a test names.
 pub const MEMBER_A: &str = "2";
 pub const MEMBER_B: &str = "3";
-pub const ADMIN: &str = "1";
 
 static COUNT: AtomicU64 = AtomicU64::new(0);
 
@@ -225,6 +229,9 @@ impl Service {
     settings.database.url = address_of(&database);
     settings.files.root = folder.join("root");
     settings.share.address = "https://console.test/theater/share".into();
+    // The data root is the test's own folder, so nothing it reads (the account service's env file among them)
+    // stands outside the test.
+    settings.server.data_root = folder.clone();
     tune(&mut settings);
     let (address, stop, ended) = run(settings.clone());
     let pool = PgPool::connect(&address_of(&database)).await.unwrap();
@@ -337,27 +344,12 @@ impl Service {
     self.ask(method, path, Some(TOKEN), &[], body).await
   }
 
-  /// A call through the console for a member.
+  /// A call through the console for a member: the console's credential, naming the account by `Owner-Key` alone.
   pub async fn member(&self, key: &str, method: Method, path: &str, body: Option<Value>) -> (u16, Value) {
-    self
-      .ask(method, path, Some(CONSOLE), &[("Owner-Key", key), ("Owner-Role", "member")], body)
-      .await
+    self.ask(method, path, Some(CONSOLE), &[("Owner-Key", key)], body).await
   }
 
-  /// A call through the console for the administrator.
-  pub async fn admin(&self, method: Method, path: &str, body: Option<Value>) -> (u16, Value) {
-    self
-      .ask(
-        method,
-        path,
-        Some(CONSOLE),
-        &[("Owner-Key", ADMIN), ("Owner-Role", "administrator")],
-        body,
-      )
-      .await
-  }
-
-  /// A share read: the console's credential with no owner key and no role.
+  /// A share read: the console's credential with no owner key.
   pub async fn shared(&self, path: &str, headers: &[(&str, &str)]) -> reqwest::Response {
     self.raw(Method::GET, path, Some(CONSOLE), headers, None).await
   }

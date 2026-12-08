@@ -89,7 +89,11 @@ pub async fn file(
       (file, file_name, filing)
     }
     Handed::Json(bytes) => {
-      caller.may_administer("files a video by its path")?;
+      // A path is filed by the service's own credential alone: the tool opens it beneath the caller's own
+      // ground before it is handed here (`docs/api.md`, 「The tool」), and a console call files by bytes.
+      if !caller.service {
+        return Err(ApiError::forbidden("Only the service's credential files a video by its path."));
+      }
       let given: FiledByPath = body(&bytes)?;
       let path = local_file(&given.path).await?;
       let file_name = super::uploads::file_name_of(&given.path);

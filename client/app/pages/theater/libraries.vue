@@ -1,13 +1,14 @@
 <template>
-  <!-- The libraries, the administrator's alone (`docs/api.md`, 「Libraries」): each registered folder with what its
-       last scan found, a scan asked for again, a rename and its removal; a folder registered from here. Anyone
-       else is shown nothing of them. -->
+  <!-- The libraries (`docs/api.md`, 「Libraries」): each registered folder with what its last scan found, a scan
+       asked for again, a rename and its removal; a folder registered from here. The screen stands for every
+       reader of the realm; what the service answers is the service's own — the acts on a library are a platform
+       administrator's, by the account service's answer, and its refusal surfaces here as any other. -->
   <TheaterFrame id="theater-libraries" nav :actions="actions">
-    <template v-if="administrator" #create="{ cell }">
+    <template #create="{ cell }">
       <CreateButton :class="cell" :label="$t('theater.action.register_library')" @click="registering = true" />
     </template>
 
-    <div v-if="administrator" class="min-h-0 flex-1 overflow-y-auto pb-(--bmo-create-room)">
+    <div class="min-h-0 flex-1 overflow-y-auto pb-(--bmo-create-room)">
       <p v-if="librariesFailed && !libraries.length" role="alert" class="badge-ink p-4 text-sm text-error">{{ $t("theater.error.libraries_failed") }}</p>
 
       <ContentSkeleton v-else-if="!librariesRead" list-class="flex flex-col py-2" :rows="2" :label="$t('theater.status.libraries_loading')">
@@ -44,8 +45,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
-import { navigateTo } from "nuxt/app";
+import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import ContentSkeleton from "bmo-ui/app/components/ContentSkeleton.vue";
 import IconButton from "bmo-ui/app/components/IconButton.vue";
@@ -67,37 +67,20 @@ import type { Library } from "../../../shared/types";
 
 const { t } = useI18n();
 const store = useTheater();
-const { administrator, libraries, librariesRead, librariesFailed, checkAdministrator } = store;
+const { libraries, librariesRead, librariesFailed } = store;
 
 const chosen = ref<Library | null>(null);
 const registering = ref(false);
 const renaming = ref(false);
 const refreshing = ref(false);
 
-// Refreshing the libraries, as registering one, is the administrator's alone, so nobody else is offered it.
-const actions = computed<BarAction[]>(() =>
-  administrator.value
-    ? [
-        { id: "refresh", label: t("theater.action.refresh"), icon: "i-material-symbols-refresh", loading: refreshing.value, onSelect: () => void refresh() }
-      ]
-    : []
-);
+// Which folders stand are asked again for this opening, as they are for every screen that opens
+// (`docs/design.md`, 「The console」).
+const actions = computed<BarAction[]>(() => [
+  { id: "refresh", label: t("theater.action.refresh"), icon: "i-material-symbols-refresh", loading: refreshing.value, onSelect: () => void refresh() }
+]);
 
-// A reader who does not administer the theater is taken back to the library: this screen is not theirs.
-watch(
-  administrator,
-  (administers) => {
-    if (administers === false) void navigateTo("/theater", { replace: true });
-  },
-  { immediate: true }
-);
-
-// Whether the reader administers and which folders stand are both asked again for this opening, and the
-// folders are read once the answer says the reader standing here administers (`docs/design.md`,
-// 「The console」).
-void checkAdministrator().then((administers) => {
-  if (administers) void store.openLibraries();
-});
+void store.openLibraries();
 
 function openRename(library: Library): void {
   chosen.value = library;

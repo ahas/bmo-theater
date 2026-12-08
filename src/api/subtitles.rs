@@ -64,7 +64,11 @@ pub async fn add(
       (bytes, file_name, text_field(&fields, "language"), text_field(&fields, "label"), format)
     }
     Handed::Json(given) => {
-      caller.may_administer("adds a subtitle by its path")?;
+      // A path is added by the service's own credential alone: the tool opens it beneath the caller's own
+      // ground before it is handed here (`docs/api.md`, 「The tool」).
+      if !caller.service {
+        return Err(ApiError::forbidden("Only the service's credential adds a subtitle by its path."));
+      }
       let given: SubtitleByPath = body(&given)?;
       let path = local_file(&given.path).await?;
       (

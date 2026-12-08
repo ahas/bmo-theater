@@ -100,7 +100,6 @@ export function createTheaterStore(options: StoreOptions) {
   const libraries = ref<Library[]>([]);
   const librariesRead = ref(false);
   const librariesFailed = ref(false);
-  const administrator = ref<boolean | null>(null);
 
   const allTitles = computed(() => [...titles.value.mine, ...titles.value.organization]);
   const allPlaylists = computed(() => [...playlists.value.mine, ...playlists.value.organization]);
@@ -548,20 +547,6 @@ export function createTheaterStore(options: StoreOptions) {
 
   // ---- Libraries ----------------------------------------------------------------------------------
 
-  /** Whether the reader standing here administers the theater, asked again for every screen that opens:
-   *  it is the reader's own, never the answer an earlier reader was given. */
-  async function checkAdministrator(): Promise<boolean> {
-    try {
-      administrator.value = await api.administers();
-    } catch {
-      administrator.value = null;
-
-      return false;
-    }
-
-    return administrator.value;
-  }
-
   async function loadLibraries(): Promise<void> {
     try {
       libraries.value = await api.libraries();
@@ -810,7 +795,6 @@ export function createTheaterStore(options: StoreOptions) {
     libraries,
     librariesRead,
     librariesFailed,
-    administrator,
     titleOf,
     playlistOf,
     episodeOf,
@@ -845,7 +829,6 @@ export function createTheaterStore(options: StoreOptions) {
     loadBurns,
     burnOf,
     burn,
-    checkAdministrator,
     loadLibraries,
     makeLibrary,
     renameLibrary,

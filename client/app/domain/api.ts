@@ -103,7 +103,6 @@ export interface TheaterApi {
   renameLibrary: (id: number, name: string) => Promise<Library>;
   scanLibrary: (id: number) => Promise<Scan>;
   deleteLibrary: (id: number) => Promise<void>;
-  administers: () => Promise<boolean>;
   shared: SharedReads;
 }
 
@@ -150,21 +149,6 @@ export function createTheaterApi(call: Call, send: Send): TheaterApi {
     return "episodeId" in member ? { episodeId: String(member.episodeId) } : { playlistId: String(member.playlistId) };
   }
 
-  // Whether the reader administers the theater. No route says so; registering a library is the administrator's
-  // alone and is refused before its body is read, so an empty one answers 403 to a member and a refusal of the
-  // body to the administrator, and makes nothing either way.
-  async function administers(): Promise<boolean> {
-    try {
-      await sent("/libraries", { method: "POST", body: {} });
-
-      return true;
-    } catch (error) {
-      if (error instanceof Refusal) return error.status !== 403 && error.status !== 401;
-
-      throw error;
-    }
-  }
-
   const token = (value: string) => encodeURIComponent(value);
 
   return {
@@ -205,7 +189,6 @@ export function createTheaterApi(call: Call, send: Send): TheaterApi {
     renameLibrary: (id, name) => sent<Library>(`/libraries/${id}`, { method: "PATCH", body: { name } }),
     scanLibrary: (id) => sent<Scan>(`/libraries/${id}/scans`, { method: "POST" }),
     deleteLibrary: (id) => sent<void>(`/libraries/${id}`, { method: "DELETE" }),
-    administers,
     shared: {
       link: (value) => sent<Share>(`/shares/${token(value)}`),
       playlist: (value) => sent<Playlist>(`/shares/${token(value)}/playlist`),

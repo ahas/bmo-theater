@@ -161,19 +161,16 @@ async fn service() -> (String, Calls) {
   (address, asked)
 }
 
-/// The record of a turn of a supervisor of `account`, naming the receiver at `address` in its own variables so
-/// nothing of a running deployment is reached and no process environment is touched.
-fn record(address: &str, account: Option<&str>) -> Session {
-  let variables = BTreeMap::from([
-    (DATA_ROOT_VARIABLE.to_owned(), "/no-data-root-for-this-call".to_owned()),
-    ("RECEIVER_ADDRESS".to_owned(), address.to_owned()),
-    ("RECEIVER_TOKEN".to_owned(), "a-token".to_owned()),
-    ("BMO_TURN_AGENT".to_owned(), AGENT.to_owned()),
-  ]);
-
+/// The record of a turn, naming the receiver at `address` in its own variables so nothing of a running
+/// deployment is reached and no process environment is touched.
+fn record(address: &str) -> Session {
   Session {
-    variables,
-    owner_account: account.map(str::to_owned),
+    variables: BTreeMap::from([
+      (DATA_ROOT_VARIABLE.to_owned(), "/no-data-root-for-this-call".to_owned()),
+      ("RECEIVER_ADDRESS".to_owned(), address.to_owned()),
+      ("RECEIVER_TOKEN".to_owned(), "a-token".to_owned()),
+      ("BMO_TURN_AGENT".to_owned(), AGENT.to_owned()),
+    ]),
   }
 }
 
@@ -198,12 +195,6 @@ fn service_at(address: &str) -> Service {
 
 fn asked_of(calls: &Calls) -> Vec<Asked> {
   calls.lock().unwrap().clone()
-}
-
-/// What the filing entry last asked the service to file: a title is found or made first, so the filing is the
-/// last call an answer makes.
-fn filing(calls: &Calls) -> Value {
-  asked_of(calls).last().expect("the entry called the service").2.clone()
 }
 
 #[test]
@@ -253,24 +244,15 @@ fn a_file_of_the_callers_own_ground_is_handed_as_the_place_it_stands() {
 }
 
 #[test]
-fn a_hand_keeping_the_machine_whole_hands_the_path_as_it_was_named() {
-  let scratch = Scratch::new("machine");
-  let ground = Ground::whole_machine();
-
-  // Nothing is opened here for such a hand: the service reads the file with its own reach, so the words are
-  // handed on as they came, as they were before this rule stood.
-  assert_eq!("/nowhere/at/all.mp4", ground.handed("/nowhere/at/all.mp4").unwrap());
-  assert_eq!(word(&scratch.private()), ground.handed(&word(&scratch.private())).unwrap());
-}
-
-#[test]
 fn the_answer_says_whom_the_call_reaches() {
   let scratch = Scratch::new("standing");
 
+  // No standing of its own is read here: an answer that names the account a platform administrator and holds
+  // no folders is no ground, and the call is refused rather than reaching the machine.
   let administrator = Ground::standing(&json!({ "account": 1, "administrator": true }), AGENT)
-    .expect("an administrator's turn keeps the machine");
+    .expect_err("an answer naming no folder is no ground, whatever standing it names");
 
-  assert_eq!("/any/place/at/all", administrator.handed("/any/place/at/all").unwrap());
+  assert!(administrator.starts_with(UNKNOWN), "{administrator}");
 
   let own = Ground::standing(&scratch.answer(), AGENT).expect("a turn's folders are its own");
 
@@ -296,7 +278,7 @@ async fn a_filing_of_the_turns_own_folder_reaches_the_service_at_the_place_it_st
     &call(
       "theater_file",
       json!({ "path": word(&scratch.own.join("./clip.mp4")), "titleId": 7 }),
-      record(&address, Some(ACCOUNT)),
+      record(&address),
     ),
     &service_at(&theater),
   )
@@ -332,7 +314,7 @@ async fn a_filing_of_a_file_of_somebody_else_is_refused_before_the_service_is_as
     &call(
       "theater_file",
       json!({ "path": word(&scratch.private()), "title": "Fresh" }),
-      record(&address, Some(ACCOUNT)),
+      record(&address),
     ),
     &service_at(&theater),
   )
@@ -352,7 +334,7 @@ async fn a_filing_of_a_file_of_somebody_else_is_refused_before_the_service_is_as
     &call(
       "theater_subtitle_add",
       json!({ "episodeId": 3, "path": word(&scratch.private()) }),
-      record(&address, Some(ACCOUNT)),
+      record(&address),
     ),
     &service_at(&theater),
   )
@@ -361,31 +343,6 @@ async fn a_filing_of_a_file_of_somebody_else_is_refused_before_the_service_is_as
   assert_eq!(refused.text(), OUTSIDE, "{}", refused.text());
   assert!(asked_of(&calls).is_empty(), "nothing was filed for a refusal");
   assert_eq!(std::fs::read(scratch.private()).unwrap(), PRIVATE.as_bytes(), "nothing of it was read");
-}
-
-#[tokio::test]
-async fn a_filing_by_a_hand_acting_for_no_owner_asks_nothing_of_any_receiver() {
-  let scratch = Scratch::new("entry-nobody");
-  let (address, asked) = receiver(scratch.answer()).await;
-  let (theater, calls) = service().await;
-
-  let filed = answer(
-    &call(
-      "theater_file",
-      json!({ "path": word(&scratch.private()), "titleId": 7 }),
-      record(&address, None),
-    ),
-    &service_at(&theater),
-  )
-  .await;
-
-  assert!(!filed.is_error, "a person's own step files the file it names: {}", filed.text());
-  assert!(asked.lock().unwrap().is_empty(), "the machine whole asks nothing of the receiver");
-  assert_eq!(
-    filing(&calls),
-    json!({ "path": word(&scratch.private()) }),
-    "the path went as it was named"
-  );
 }
 
 #[tokio::test]
@@ -398,7 +355,7 @@ async fn a_ground_that_cannot_be_read_files_nothing() {
     &call(
       "theater_file",
       json!({ "path": word(&scratch.mine()), "titleId": 7 }),
-      record(&address, Some(ACCOUNT)),
+      record(&address),
     ),
     &service_at(&theater),
   )
@@ -414,7 +371,7 @@ async fn a_turn_that_names_no_supervisor_files_nothing() {
   let scratch = Scratch::new("entry-unturned");
   let (address, asked) = receiver(scratch.answer()).await;
   let (theater, calls) = service().await;
-  let mut session = record(&address, Some(ACCOUNT));
+  let mut session = record(&address);
 
   session.variables.remove("BMO_TURN_AGENT");
 
@@ -433,23 +390,28 @@ async fn a_turn_that_names_no_supervisor_files_nothing() {
 }
 
 #[tokio::test]
-async fn a_run_the_job_runner_holds_keeps_the_machine_whole() {
+async fn the_job_runners_marker_is_no_hand_beyond_the_turns_own_ground() {
   let scratch = Scratch::new("entry-job");
   let (address, asked) = receiver(scratch.answer()).await;
   let (theater, calls) = service().await;
-  let mut session = record(&address, Some(ACCOUNT));
+  let mut session = record(&address);
 
   session.variables.insert("BMO_TASK_LOCKED".to_owned(), "1".to_owned());
 
-  let filed = answer(
+  let refused = answer(
     &call("theater_file", json!({ "path": word(&scratch.private()), "titleId": 7 }), session),
     &service_at(&theater),
   )
   .await;
 
-  assert!(!filed.is_error, "a job's run is the deployment's own hand: {}", filed.text());
-  assert!(asked.lock().unwrap().is_empty(), "a job's run asks nothing of the receiver");
-  assert_eq!(filing(&calls), json!({ "path": word(&scratch.private()) }));
+  assert!(refused.is_error, "the marker is no hand of the tool's own: {}", refused.text());
+  assert_eq!(refused.text(), OUTSIDE, "a file beyond the turn's folders is the one sentence");
+  assert_eq!(
+    *asked.lock().unwrap(),
+    [format!("/acting-account?supervisor={AGENT}")],
+    "the ground is asked of the receiver as ever"
+  );
+  assert!(asked_of(&calls).is_empty(), "nothing was asked of the service");
 }
 
 #[tokio::test]
@@ -458,7 +420,7 @@ async fn an_entry_that_names_no_path_asks_nothing_of_any_receiver() {
   let (theater, calls) = service().await;
 
   let found = answer(
-    &call("theater_titles", json!({ "query": "Rep" }), record(&address, Some(ACCOUNT))),
+    &call("theater_titles", json!({ "query": "Rep" }), record(&address)),
     &service_at(&theater),
   )
   .await;

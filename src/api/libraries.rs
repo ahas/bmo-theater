@@ -60,7 +60,7 @@ fn folder_of(app: &crate::app::App, path: &str) -> Answer<std::path::PathBuf> {
 
 pub async fn create(State(app): Shared, headers: HeaderMap, bytes: Bytes) -> Answer<Response> {
   let caller = caller(&app.settings, &headers)?;
-  caller.may_administer("registers a library")?;
+  app.may_administer(&caller, "registers a library").await?;
   let new: NewLibrary = body(&bytes)?;
   let owner = caller.owner_in(new.realm)?;
   let folder = folder_of(&app, &new.path)?;
@@ -118,7 +118,7 @@ pub async fn change(
   let caller = caller(&app.settings, &headers)?;
   let id = id_of(&id, "library")?;
   caller.read(store::library(&app.pool, id).await?, "library")?;
-  caller.may_administer("changes a library")?;
+  app.may_administer(&caller, "changes a library").await?;
   let change: LibraryChange = body(&bytes)?;
   if let Some(name) = &change.name {
     sqlx::query("UPDATE libraries SET name = $2 WHERE id = $1")
@@ -138,7 +138,7 @@ pub async fn delete(State(app): Shared, headers: HeaderMap, Path(id): Path<Strin
   let caller = caller(&app.settings, &headers)?;
   let id = id_of(&id, "library")?;
   let (_, standing) = caller.read(store::library(&app.pool, id).await?, "library")?;
-  caller.may_administer("deletes a library")?;
+  app.may_administer(&caller, "deletes a library").await?;
   let derived = sqlx::query(
     "SELECT e.id AS episode, e.library_id IS NULL AS filed, s.id AS subtitle FROM episodes e \
      JOIN titles t ON t.id = e.title_id LEFT JOIN subtitles s ON s.episode_id = e.id WHERE t.library_id = $1",
@@ -165,7 +165,7 @@ pub async fn scan(State(app): Shared, headers: HeaderMap, Path(id): Path<String>
   let caller = caller(&app.settings, &headers)?;
   let id = id_of(&id, "library")?;
   caller.read(store::library(&app.pool, id).await?, "library")?;
-  caller.may_administer("scans a library")?;
+  app.may_administer(&caller, "scans a library").await?;
   let (scan, fresh) = scan::start(&app, id).await?;
   Ok(if fresh { created(scan) } else { Json(scan).into_response() })
 }

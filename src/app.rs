@@ -8,8 +8,10 @@ use bmo_console_face::ConsoleFace;
 use serde::Serialize;
 use sqlx::PgPool;
 
-use crate::caller::Standing;
+use crate::caller::{Caller, Standing};
+use crate::error::ApiError;
 use crate::events::Events;
+use crate::relations::{AccountService, Relations};
 use crate::settings::Settings;
 use crate::wire::Realm;
 
@@ -20,16 +22,40 @@ pub struct App {
   pub events: Events,
   /// The console face, where one is served (`docs/api.md`, 「Console」).
   pub face: Option<ConsoleFace>,
+  /// The account service's relation store, as the one standing outside the theater is read from it
+  /// (`docs/api.md`, 「Calls the theater makes」).
+  pub relations: Relations,
 }
 
 impl App {
   pub fn new(settings: Settings, pool: PgPool, face: Option<ConsoleFace>) -> Arc<Self> {
+    let relations = Relations::new(AccountService::read(&settings.data_root()));
     Arc::new(Self {
       settings,
       pool,
       events: Events::new(),
       face,
+      relations,
     })
+  }
+
+  /// The standing to do a machine-touching thing: the service's own credential — the tool's and any program's,
+  /// a program of this machine — or the account service's answer that the account the call names stands as a
+  /// platform administrator (`docs/api.md`, 「Libraries」). The theater keeps no rule of its own here: a check
+  /// the store does not answer refuses the call.
+  pub async fn may_administer(&self, caller: &Caller, what: &str) -> Result<(), ApiError> {
+    if caller.service {
+      return Ok(());
+    }
+
+    let account = caller.account()?;
+    if self.relations.platform_admin(account).await? {
+      return Ok(());
+    }
+
+    Err(ApiError::forbidden(format!(
+      "Only a platform administrator {what}; the account service answers no such standing for this account."
+    )))
   }
 
   /// The file root.

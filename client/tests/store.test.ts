@@ -10,8 +10,8 @@ import type { StandIn } from "./stand-in";
 
 // The screens' hold on the theater service, against a stand-in of its routes: the realms kept apart, a title's
 // progress and what to watch next, a playlist's order sent whole and taken back when refused, a video and a
-// subtitle filed as multipart bodies, a burn followed by its events, whether the reader administers the
-// theater, what a share link opens, and an episode's grants as the share dialog's member road reads them.
+// subtitle filed as multipart bodies, a burn followed by its events, a library registered and read back, what
+// a share link opens, and an episode's grants as the share dialog's member road reads them.
 
 // A test's bound fits a loaded machine, where a few loopback calls can take seconds. Each test holds its own
 // stand-in and takes it down as its body ends, so one that runs past its bound keeps its server until it is done,
@@ -326,22 +326,19 @@ describe("filing and subtitles", () => {
   });
 });
 
-describe("the administrator", () => {
-  test("a member is told apart from the administrator, and the asking registers nothing", async () => {
-    using member = startStandIn({ role: "member" });
-    using administrator = startStandIn({ role: "administrator" });
-
-    expect(await createTheaterApi(member.call, member.send).administers()).toBe(false);
-    expect(await createTheaterApi(administrator.call, administrator.send).administers()).toBe(true);
-    expect(administrator.libraries).toEqual([]);
-  });
-
-  test("a member's registering of a folder is refused", async () => {
-    using standIn = startStandIn({ role: "member" });
+describe("libraries", () => {
+  test("a folder is registered from the console and its rows read back", async () => {
+    using standIn = startStandIn();
 
     const { store } = storeOver(standIn);
 
-    expect(refusalWord(await store.makeLibrary("mine", "/media", null).catch((error: unknown) => error))).toBe("theater.error.forbidden");
+    const made = await store.makeLibrary("mine", "/media", null);
+
+    expect(made.path).toBe("/media");
+    expect(store.libraries.value.map((one) => one.id)).toEqual([made.id]);
+
+    await store.openLibraries();
+    expect(store.libraries.value.map((one) => one.id)).toEqual([made.id]);
   });
 });
 

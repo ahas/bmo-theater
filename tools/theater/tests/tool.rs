@@ -73,7 +73,7 @@ async fn answer_for(
       StatusCode::FORBIDDEN,
       Json(json!({
         "code": "forbidden",
-        "error": "Only the administrator and its creator change this episode.",
+        "error": "Only its owner or creator changes this episode.",
       })),
     )
       .into_response(),
@@ -311,7 +311,7 @@ async fn a_refused_caller_hears_the_service_sentence() {
     let refused = answer(&handed(entry, arguments), &service).await;
     assert!(refused.is_error, "{entry}");
     assert!(
-      refused.text().contains("Only the administrator and its creator change this episode."),
+      refused.text().contains("Only its owner or creator changes this episode."),
       "{entry}: {}",
       refused.text()
     );

@@ -29,9 +29,10 @@ Notes:
   `title`, its exact name in the realm; a new name makes a new `clip` title. With `"share": true`, send a room the
   link, not the file.
 - A filed video or subtitle is read from a folder that is yours: your home, your own work folder, or a room you
-  stand in. Name a file anywhere else and the call is refused `path-outside`, which says nothing about the file
-  itself; `ground-unknown` means no unit could answer which folders are yours, so nothing was filed. Where you
-  keep the machine whole, any absolute path on this host is read, as before.
+  stand in. The receiver answers which folders those are for the turn the call runs in; no hand of the tool's own
+  reaches beyond them. Name a file anywhere else and the call is refused `path-outside`, which says nothing about
+  the file itself; `ground-unknown` means the receiver answered no ground of yours — the call ran outside a turn,
+  or no unit could answer — so nothing was filed.
 - `theater_work_rename` changes the name in place; nothing is filed again.
 - `theater_work_move` deletes nothing: the file, subtitles, positions and playlists stay. Only filed and burned
   works move under another title; to remove a work use `theater_work_delete`.

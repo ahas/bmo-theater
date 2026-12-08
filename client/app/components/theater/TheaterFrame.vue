@@ -48,7 +48,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, inject, onMounted } from "vue";
+import { computed, inject } from "vue";
 import { navigateTo, useRoute } from "nuxt/app";
 import { useI18n } from "vue-i18n";
 import ActionGroup from "bmo-ui/app/components/ActionGroup.vue";
@@ -57,7 +57,6 @@ import { useNarrow } from "bmo-ui/app/domain/screen";
 import { TAB_ROW_LINE, TAB_ROW_UI } from "bmo-ui/app/domain/tabs";
 
 import { useRealm } from "../../composables/useRealm";
-import { useTheater } from "../../composables/useTheater";
 
 import type { TabsItem } from "@nuxt/ui";
 import type { BarAction, SwitchItem } from "bmo-ui/app/domain/tabs";
@@ -92,14 +91,12 @@ const narrow = useNarrow();
 // the screen is laid into that bar, so the offer is read for whether it stands and nothing else.
 const barOffered = inject<object | null>("bmo-console-title-bar", null) !== null;
 const { realm } = useRealm();
-const { administrator, checkAdministrator } = useTheater();
 
 const screens = computed<TabsItem[]>(() =>
   [
     { label: t("theater.label.library"), value: "library", icon: "i-material-symbols-video-library-outline" },
     { label: t("theater.label.playlists"), value: "playlists", icon: "i-material-symbols-playlist-play" },
-    // The libraries are the administrator's alone; nothing of them is shown to anyone else.
-    ...(administrator.value ? [{ label: t("theater.label.libraries"), value: "libraries", icon: "i-material-symbols-folder-managed-outline" }] : [])
+    { label: t("theater.label.libraries"), value: "libraries", icon: "i-material-symbols-folder-managed-outline" }
   ].map((item) => (narrow.value ? { ...item, ui: { label: "sr-only" } } : item))
 );
 
@@ -112,6 +109,4 @@ const realmItems = computed<SwitchItem<Realm>[]>(() => [
   { value: "mine", label: t("theater.label.mine"), icon: "i-material-symbols-person-outline" },
   { value: "organization", label: t("theater.label.organization"), icon: "i-material-symbols-groups-outline" }
 ]);
-
-onMounted(() => void checkAdministrator());
 </script>

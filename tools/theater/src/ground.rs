@@ -1,18 +1,16 @@
 //! Whom one call of the theater tool may open a path of this machine beneath (`docs/api.md`, 「The tool」).
 //!
-//! A call acting for an account that is not the platform administrator's files a video or a subtitle only from
-//! that account's own folders: the path it names is opened beneath one of the folders the receiver answers for
-//! it, nothing outward is followed, a link laid inside a folder leads nowhere out and `..` climbs nothing, and
-//! what is handed to the service is the place that file stands at. A call that keeps the machine whole names a
-//! path the service reads with its own reach, as it always did: the administrator's account, a run the job
-//! runner holds, and a record acting for no account, which is a person's own step on their own machine. A
-//! registered library folder is the service's own reading of a folder the settings name and stands outside
-//! this rule.
+//! Every call that names a path files it from the folders that are its own: the call names the turn's
+//! supervisor, the receiver answers whose account the turn acts as and which folders are that account's own,
+//! and the path is opened beneath one of them — nothing outward is followed, a link laid inside a folder
+//! leads nowhere out and `..` climbs nothing, and what is handed to the service is the place that file stands
+//! at. A registered library folder is the service's own reading of a folder the settings name and stands
+//! outside this rule.
 //!
 //! The opening itself is the base library's, the one every unit taking a caller's path stands on. Held here is
 //! only whom a call acts for, where that is answered, and the sentence a path beyond the ground is answered
-//! with. The folders are never taken from the call, and a ground that cannot be read refuses the call rather
-//! than reaching the machine.
+//! with. The folders are never taken from the call, no hand of the tool's own keeps the machine whole, and a
+//! ground that cannot be read refuses the call rather than reaching the machine.
 
 use std::path::{Component, Path, PathBuf};
 
@@ -22,9 +20,6 @@ use crate::{Session, data_root, env_file};
 
 /// The turn variable naming the supervisor the turn is, which the receiver answers a ground for.
 const AGENT_VARIABLE: &str = "BMO_TURN_AGENT";
-
-/// The job runner's marker: a run carrying it is the deployment's own hand and keeps the machine whole.
-const JOB_VARIABLE: &str = "BMO_TASK_LOCKED";
 
 /// Where a call finds the receiver when its record and environment name nothing: this file under the data
 /// root, which the receiver writes as it is deployed (the receiver's `docs/chat-mcp.md`, 「How a call runs」).
@@ -44,42 +39,29 @@ pub const UNKNOWN: &str = "ground-unknown";
 pub struct Ground {
   opening: bmo_app_transport::Ground,
   /// The folders answered for this caller, held beside the opening because the place a path stands at is
-  /// checked against them once the disk has said where that is. `None` is the machine whole, which any place
-  /// is.
-  folders: Option<Vec<PathBuf>>,
+  /// checked against them once the disk has said where that is.
+  folders: Vec<PathBuf>,
 }
 
 impl Ground {
-  /// The standing of a call whose caller keeps the machine whole: a path is handed to the service as it was
-  /// named, and nothing is asked of anybody.
-  pub fn whole_machine() -> Self {
-    Self {
-      opening: bmo_app_transport::Ground::WholeMachine,
-      folders: None,
-    }
-  }
-
   /// The standing of a call that reaches these folders and nothing else. A folder is answered whether or not it
   /// stands yet; the opening of a path decides by walking beneath it.
   pub fn own(folders: Vec<PathBuf>) -> Self {
     Self {
       opening: bmo_app_transport::Ground::Own(folders.clone()),
-      folders: Some(folders),
+      folders,
     }
   }
 
   /// The standing of the call the session record stands for, read for the call that names a path: the record's
   /// own variables first, then the environment the host handed, then the data root's env file. The receiver is
-  /// asked once, for the turn's supervisor.
+  /// asked once, for the turn's supervisor, and it answers whose account the turn acts as and which folders are
+  /// that account's own.
   pub async fn of(session: &Session) -> Result<Self, String> {
-    if account(session).is_none() || variable(session, JOB_VARIABLE).is_some() {
-      return Ok(Self::whole_machine());
-    }
-
     let agent = variable(session, AGENT_VARIABLE).ok_or_else(|| {
       refused(
-        "the call acts for an account but names no supervisor's turn, so whose folders are its own cannot \
-               be read; run it inside a turn or file the path as the account that keeps the machine"
+        "the call names no supervisor's turn, so whose folders are its own cannot be read; a filing runs \
+               inside a turn, where the receiver answers the ground"
           .to_owned(),
       )
     })?;
@@ -93,14 +75,10 @@ impl Ground {
     Self::standing(&acting_account(&address, &token, &agent).await?, &agent)
   }
 
-  /// The standing the receiver's answer gives a call: the machine whole where the account answered is the one
-  /// that keeps it, these folders where the answer holds folders of its own, and a refusal otherwise. Nothing
-  /// here guesses: an answer naming no folder and an answer that is no answer refuse the call.
+  /// The standing the receiver's answer gives a call: these folders where the answer holds folders of its own,
+  /// and a refusal otherwise. Nothing here guesses: an answer naming no folder and an answer that is no answer
+  /// refuse the call.
   pub fn standing(answered: &Value, agent: &str) -> Result<Self, String> {
-    if answered.get("administrator").and_then(Value::as_bool) == Some(true) {
-      return Ok(Self::whole_machine());
-    }
-
     let folders: Vec<PathBuf> = answered
       .get("folders")
       .and_then(Value::as_array)
@@ -119,16 +97,12 @@ impl Ground {
 
   /// The path a filing call hands to the service, judged before anything is asked of it.
   ///
-  /// A call keeping the machine whole names a path the service reads with its own reach, so the words are
-  /// handed as they came and no file is touched here. A call that reaches its own folders alone has the path
-  /// opened beneath them by the one opening, and what is handed is the place that opened file stands at, so
-  /// the file the service copies is the file that was judged. A folder, a path beyond the ground and a path led
-  /// out of it by a link are each answered without saying whether anything stands there.
+  /// The path is opened beneath the answered folders by the one opening, and what is handed is the place that
+  /// opened file stands at, so the file the service copies is the file that was judged. A folder, a path beyond
+  /// the ground and a path led out of it by a link are each answered without saying whether anything stands
+  /// there.
   pub fn handed(&self, path: &str) -> Result<String, String> {
-    let Some(folders) = self.folders.as_ref() else {
-      return Ok(path.to_owned());
-    };
-
+    let folders = &self.folders;
     let named = absolute(path);
     let said = format!("the file {path} could not be read");
     let opened = self.opening.open_read(&named).map_err(|why| refusing(&why, &said))?;
@@ -149,22 +123,8 @@ impl Ground {
 
 impl std::fmt::Debug for Ground {
   fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-    match &self.folders {
-      None => out.write_str("the machine whole"),
-      Some(folders) => out.debug_tuple("own").field(folders).finish(),
-    }
+    out.debug_tuple("own").field(&self.folders).finish()
   }
-}
-
-/// The account the record acts for, as the tool host hands it: a decimal number above zero, and none where the
-/// record names none or names one that is no number.
-fn account(session: &Session) -> Option<String> {
-  session
-    .owner_account
-    .as_deref()
-    .map(str::trim)
-    .filter(|account| !account.is_empty() && account.parse::<u64>().is_ok_and(|number| number > 0))
-    .map(str::to_owned)
 }
 
 /// One variable of the call: the record's own variables name it first, then the environment the host handed,

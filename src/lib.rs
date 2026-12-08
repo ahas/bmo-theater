@@ -15,6 +15,7 @@ pub mod names;
 pub mod openapi;
 pub mod progress;
 pub mod range;
+pub mod relations;
 pub mod scan;
 pub mod settings;
 pub mod store;

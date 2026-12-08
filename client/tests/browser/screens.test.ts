@@ -144,7 +144,6 @@ async function answerRelay(context: BrowserContext, calls?: string[]): Promise<v
       const id = Number(parts[1]);
 
       if (path === "/events") return route.fulfill({ status: 200, contentType: "text/event-stream", body: ": open\n\n" });
-      if (path === "/libraries" && method === "POST") return json(route, { code: "forbidden", error: "Only the administrator registers a library." }, 403);
       if (path === "/titles") return json(route, page(ordered(realm.titles, asked, url.searchParams.get("order") ?? "id", (title) => lastWatched(title.id))));
       if (path === "/playlists") return json(route, page(realm.playlists.filter((one) => one.realm === asked)));
       if (path === "/watching")

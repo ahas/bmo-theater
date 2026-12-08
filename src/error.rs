@@ -6,7 +6,7 @@ use axum::response::{IntoResponse, Response};
 use crate::wire::WireError;
 
 /// Every code the service answers, each with its status and what it means.
-pub const CODES: [(&str, u16, &str); 20] = [
+pub const CODES: [(&str, u16, &str); 21] = [
   ("bad-request", 400, "the body or the query is not the shape the route takes"),
   ("unauthorized", 401, "the token is missing or wrong"),
   ("forbidden", 403, "the token is right but the caller may not do this"),
@@ -47,6 +47,11 @@ pub const CODES: [(&str, u16, &str); 20] = [
   ),
   ("failed", 500, "the service failed: its database, its file root or a command it runs"),
   ("not-ready", 503, "the service cannot answer yet"),
+  (
+    "access-unchecked",
+    503,
+    "a standing the account service answers could not be read, so nothing is allowed on it",
+  ),
 ];
 
 /// A refusal or a failure.
