@@ -2,10 +2,10 @@
 //! routes in a module of its own, and the console face's routes beside them where a face stands.
 
 mod episodes;
-mod grants;
+pub mod grants;
 mod libraries;
 mod playlists;
-mod shares;
+pub mod shares;
 mod source;
 mod subtitles;
 mod titles;

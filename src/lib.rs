@@ -14,6 +14,7 @@ pub mod events;
 pub mod media;
 pub mod names;
 pub mod openapi;
+pub mod owners;
 pub mod progress;
 pub mod range;
 pub mod relations;
@@ -87,6 +88,7 @@ pub async fn serve_on(
     eprintln!("bmo-theater: {why}");
   }
   tokio::spawn(scan::read_poster_sizes(std::sync::Arc::clone(&app)));
+  tokio::spawn(owners::write_missing(std::sync::Arc::clone(&app)));
   let stopping = std::sync::Arc::clone(&app);
   // Both roads answer this router: the address configured, and the machine's socket beside its port.
   bmo_app_transport::serving(listener, api::router(app))

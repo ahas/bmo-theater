@@ -2,12 +2,13 @@
 //! install holding the record of the last release before 1.0.0 is taken as it stands, and one holding part of
 //! it is refused.
 
-use bmo_theater::db::{BASELINE, BEFORE, migrate};
+use bmo_theater::db::{BASELINE, BEFORE, MARKS, migrate};
 use sqlx::PgPool;
 
 use crate::support::{blank, dropped};
 
 const SCHEMA: &str = include_str!("../src/baseline.sql");
+const MARKS_SCRIPT: &str = include_str!("../src/marks.sql");
 
 // Every column and index of the theater's tables, the record's aside, in one line.
 async fn shape(pool: &PgPool) -> String {
@@ -62,28 +63,33 @@ async fn a_blank_database_gets_the_baseline_whole() {
   migrate(&migrated).await.unwrap();
   let (laid_name, laid) = blank().await;
   sqlx::raw_sql(SCHEMA).execute(&laid).await.unwrap();
+  sqlx::raw_sql(MARKS_SCRIPT).execute(&laid).await.unwrap();
 
   assert_eq!(shape(&migrated).await, shape(&laid).await);
-  assert_eq!(recorded(&migrated).await, [BASELINE]);
+  assert_eq!(recorded(&migrated).await, [BASELINE, MARKS]);
   dropped(&migrated_name, migrated).await;
   dropped(&laid_name, laid).await;
 }
 
 #[tokio::test]
-async fn an_install_at_the_last_release_before_the_baseline_only_has_its_record_rewritten() {
+async fn an_install_at_the_last_release_before_the_baseline_has_its_record_rewritten_and_the_later_ones_run() {
   let (name, pool) = installed(BEFORE.len()).await;
-  let before = shape(&pool).await;
+  let (laid_name, laid) = blank().await;
+  sqlx::raw_sql(SCHEMA).execute(&laid).await.unwrap();
+  sqlx::raw_sql(MARKS_SCRIPT).execute(&laid).await.unwrap();
+  let after = shape(&laid).await;
+  dropped(&laid_name, laid).await;
 
   migrate(&pool).await.unwrap();
-  assert_eq!(recorded(&pool).await, [BASELINE]);
-  assert_eq!(shape(&pool).await, before);
+  assert_eq!(recorded(&pool).await, [BASELINE, MARKS]);
+  assert_eq!(shape(&pool).await, after);
   let libraries: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM libraries").fetch_one(&pool).await.unwrap();
   assert_eq!(libraries, 1);
 
-  // A second start finds the baseline recorded and changes nothing.
+  // A second start finds every migration recorded and changes nothing.
   migrate(&pool).await.unwrap();
-  assert_eq!(recorded(&pool).await, [BASELINE]);
-  assert_eq!(shape(&pool).await, before);
+  assert_eq!(recorded(&pool).await, [BASELINE, MARKS]);
+  assert_eq!(shape(&pool).await, after);
   dropped(&name, pool).await;
 }
 

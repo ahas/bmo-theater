@@ -12,10 +12,14 @@ const MIGRATION_LOCK: i64 = 0x0074_6865_6174_6572;
 
 /// The migrations, by number, each a script of statements: the 1.0.0 baseline first (docs/design.md, 「The
 /// schema」).
-pub const MIGRATIONS: [(i64, &str); 1] = [(BASELINE, include_str!("baseline.sql"))];
+pub const MIGRATIONS: [(i64, &str); 2] =
+  [(BASELINE, include_str!("baseline.sql")), (MARKS, include_str!("marks.sql"))];
 
 /// The baseline's number: the schema whole.
 pub const BASELINE: i64 = 100;
+
+/// The number of the marks of the relations written for each member.
+pub const MARKS: i64 = 101;
 
 /// The numbers an install from before 1.0.0 holds once every migration of its last release ran. Its schema is
 /// the baseline's.
