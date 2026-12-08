@@ -21,7 +21,7 @@ pub const CODES: [(&str, u16, &str); 21] = [
   (
     "no-account",
     422,
-    "a mine list or write, or a position, on a call that names no account",
+    "a member route, a list or a position on a call that names no account",
   ),
   ("no-text", 422, "a project source read of a thing that holds no text"),
   (

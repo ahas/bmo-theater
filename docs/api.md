@@ -18,8 +18,9 @@ one of two:
   route called with no `Owner-Key` is refused 422 `no-account`. Only it files a video or a subtitle by path.
 - **The console credential** (`[console] token`), with the `Owner-Key` the console sets on every call it
   relays, the signed-in account's key. A console call with no `Owner-Key` (or one longer than 200 characters)
-  is 403 `forbidden`, but for the share reads, which take the credential alone (「Share links」). `Owner-Role`
-  is not read.
+  is 403 `forbidden`, but for the share reads, which take the credential alone (「Share links」). Where a face
+  is served, its guard (「Console」) also asks the console's `Owner-Role` to be `member` or above, which every
+  signed-in reader carries; the theater's own routes read no role, and a role is never grounds for anything.
 
 A missing or wrong token is 401 `unauthorized`; an empty token in the settings lets no caller in by it.
 **A share token is never a bearer.** It is carried in the path of the share reads, which the console relays

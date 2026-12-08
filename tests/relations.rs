@@ -5,7 +5,7 @@
 use reqwest::Method;
 use serde_json::json;
 
-use crate::support::{MEMBER_A, MEMBER_B, Service, scratch};
+use crate::support::{COMPANY, MEMBER_A, MEMBER_B, Service, scratch};
 
 #[tokio::test]
 async fn a_member_route_is_refused_while_the_account_service_does_not_answer() {
@@ -108,10 +108,86 @@ async fn the_start_writes_the_relations_rows_made_before_carry() {
     .await
     .unwrap();
 
+  // One row of every other kind, each recording its account as the rows of an install from before carry it.
+  let episode = service.seed_episode(theirs, 1, 1000, 10).await;
+  let library: i64 = sqlx::query_scalar(
+    "INSERT INTO libraries (realm, owner, creator, name, path, created_at) \
+     VALUES ('organization', '', $1, 'Shelf', '/a-library-folder', 1) RETURNING id",
+  )
+  .bind(MEMBER_A)
+  .fetch_one(&service.pool)
+  .await
+  .unwrap();
+  let indexed: i64 = sqlx::query_scalar(
+    "INSERT INTO titles (realm, owner, creator, name, kind, created_at, changed_at, library_id) \
+     VALUES ('organization', '', '', 'Indexed', 'show', 1, 1, $1) RETURNING id",
+  )
+  .bind(library)
+  .fetch_one(&service.pool)
+  .await
+  .unwrap();
+  let playlist: i64 = sqlx::query_scalar(
+    "INSERT INTO playlists (realm, owner, creator, name, created_at, changed_at) \
+     VALUES ('mine', $1, $1, 'Run', 1, 1) RETURNING id",
+  )
+  .bind(MEMBER_A)
+  .fetch_one(&service.pool)
+  .await
+  .unwrap();
+  let subtitle: i64 = sqlx::query_scalar(
+    "INSERT INTO subtitles (episode_id, language, format, file_name, cue_count, creator, created_at) \
+     VALUES ($1, 'en', 'srt', 'a.srt', 1, $2, 1) RETURNING id",
+  )
+  .bind(episode)
+  .bind(MEMBER_B)
+  .fetch_one(&service.pool)
+  .await
+  .unwrap();
+  sqlx::query("INSERT INTO shares (token, episode_id, creator, created_at) VALUES ('abc', $1, $2, 1)")
+    .bind(episode)
+    .bind(MEMBER_B)
+    .execute(&service.pool)
+    .await
+    .unwrap();
+  sqlx::query(
+    "INSERT INTO grants (episode_id, account, permission, grantor, granted_at) VALUES ($1, $2, 'read', $3, 1)",
+  )
+  .bind(episode)
+  .bind(MEMBER_A)
+  .bind(MEMBER_B)
+  .execute(&service.pool)
+  .await
+  .unwrap();
+
   service.restart().await;
   let object = format!("theater/title:{theirs}");
-  service.until(async |service| !service.directory.on(&object).is_empty()).await;
+  let grant = format!("theater/episode:{episode}");
+  service.until(async |service| !service.directory.on(&grant).is_empty()).await;
   assert_eq!(service.directory.on(&object), [(format!("user:{MEMBER_B}"), "owner".to_owned())]);
+  let held_by_a = [
+    (format!("unit:{COMPANY}"), "viewer".to_owned()),
+    (format!("user:{MEMBER_A}"), "owner".to_owned()),
+  ];
+  assert_eq!(service.directory.on(&format!("theater/library:{library}")), held_by_a);
+  assert_eq!(
+    service.directory.on(&format!("theater/title:{indexed}")),
+    held_by_a,
+    "a library's title that records no account is owned as its library is"
+  );
+  assert_eq!(
+    service.directory.on(&format!("theater/playlist:{playlist}")),
+    [(format!("user:{MEMBER_A}"), "owner".to_owned())]
+  );
+  assert_eq!(
+    service.directory.on(&format!("theater/subtitle:{subtitle}")),
+    [(format!("user:{MEMBER_B}"), "owner".to_owned())]
+  );
+  assert_eq!(
+    service.directory.on("theater/share:616263"),
+    [(format!("user:{MEMBER_B}"), "owner".to_owned())],
+    "a link stands as its token's bytes in hex"
+  );
+  assert_eq!(service.directory.on(&grant), [(format!("user:{MEMBER_A}"), "viewer".to_owned())]);
   let (status, _) = service.member(MEMBER_B, Method::GET, &format!("/titles/{theirs}"), None).await;
   assert_eq!(status, 200);
   assert!(

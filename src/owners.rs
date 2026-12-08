@@ -3,7 +3,8 @@
 //! account its rows record — in `mine` its owner, in `organization` its creator, a library's title falling back
 //! to its library's — and each grant as its account's relation on the episode. A member with no account behind
 //! it is written nothing: it stays out of everyone's reach and is named in the log, so an owner can be set for
-//! it. A write the account service refuses is named and tried again at the next start.
+//! it, as is one whose account the account service does not hold; any other write that fails is named and tried
+//! again at the next start.
 
 use std::sync::Arc;
 
@@ -68,8 +69,13 @@ pub async fn write_missing(app: Arc<App>) {
         unowned.push(standing.object.clone());
         continue;
       }
-      if let Err(why) = app.own(&standing).await {
-        eprintln!("bmo-theater: the relations of {} were not written: {}", standing.object, why.error);
+      match app.own(&standing).await {
+        Ok(()) => {}
+        // The account it records is not one the account service holds: no owner stands for it.
+        Err(why) if why.code == "forbidden" => unowned.push(standing.object.clone()),
+        Err(why) => {
+          eprintln!("bmo-theater: the relations of {} were not written: {}", standing.object, why.error)
+        }
       }
     }
   }
@@ -132,8 +138,10 @@ async fn write_grants(app: &App, unowned: &mut Vec<String>) {
       unowned.push(mark);
       continue;
     }
-    if let Err(why) = app.write_marked(&mark, &[grant_tuple(episode, &account, permission)]).await {
-      eprintln!("bmo-theater: the relation of grant {mark} was not written: {}", why.error);
+    match app.write_marked(&mark, &[grant_tuple(episode, &account, permission)]).await {
+      Ok(()) => {}
+      Err(why) if why.code == "forbidden" => unowned.push(mark),
+      Err(why) => eprintln!("bmo-theater: the relation of grant {mark} was not written: {}", why.error),
     }
   }
 }

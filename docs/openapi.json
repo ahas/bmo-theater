@@ -1748,7 +1748,7 @@
                 }
               }
             },
-            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+            "description": "`no-account`: a member route, a list or a position on a call that names no account"
           },
           "502": {
             "content": {
@@ -1842,7 +1842,7 @@
                 }
               }
             },
-            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+            "description": "`no-account`: a member route, a list or a position on a call that names no account"
           },
           "502": {
             "content": {
@@ -1932,7 +1932,7 @@
                 }
               }
             },
-            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+            "description": "`no-account`: a member route, a list or a position on a call that names no account"
           },
           "502": {
             "content": {
@@ -2041,7 +2041,7 @@
                 }
               }
             },
-            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+            "description": "`no-account`: a member route, a list or a position on a call that names no account"
           },
           "502": {
             "content": {
@@ -2169,7 +2169,7 @@
                 }
               }
             },
-            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+            "description": "`no-account`: a member route, a list or a position on a call that names no account"
           },
           "502": {
             "content": {
@@ -2279,7 +2279,7 @@
                 }
               }
             },
-            "description": "`no-account`: a mine list or write, or a position, on a call that names no account\n`unknown-subtitle`: a burn naming a subtitle that is not the episode's"
+            "description": "`no-account`: a member route, a list or a position on a call that names no account\n`unknown-subtitle`: a burn naming a subtitle that is not the episode's"
           },
           "502": {
             "content": {
@@ -2372,7 +2372,7 @@
                 }
               }
             },
-            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+            "description": "`no-account`: a member route, a list or a position on a call that names no account"
           },
           "502": {
             "content": {
@@ -2481,7 +2481,7 @@
                 }
               }
             },
-            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+            "description": "`no-account`: a member route, a list or a position on a call that names no account"
           },
           "502": {
             "content": {
@@ -2575,7 +2575,7 @@
                 }
               }
             },
-            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+            "description": "`no-account`: a member route, a list or a position on a call that names no account"
           },
           "502": {
             "content": {
@@ -2693,7 +2693,7 @@
                 }
               }
             },
-            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+            "description": "`no-account`: a member route, a list or a position on a call that names no account"
           },
           "502": {
             "content": {
@@ -2785,7 +2785,7 @@
                 }
               }
             },
-            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+            "description": "`no-account`: a member route, a list or a position on a call that names no account"
           },
           "502": {
             "content": {
@@ -2894,7 +2894,7 @@
                 }
               }
             },
-            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+            "description": "`no-account`: a member route, a list or a position on a call that names no account"
           },
           "502": {
             "content": {
@@ -2987,7 +2987,7 @@
                 }
               }
             },
-            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+            "description": "`no-account`: a member route, a list or a position on a call that names no account"
           },
           "502": {
             "content": {
@@ -3183,7 +3183,7 @@
                 }
               }
             },
-            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+            "description": "`no-account`: a member route, a list or a position on a call that names no account"
           },
           "502": {
             "content": {
@@ -3274,7 +3274,7 @@
                 }
               }
             },
-            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+            "description": "`no-account`: a member route, a list or a position on a call that names no account"
           },
           "502": {
             "content": {
@@ -3406,7 +3406,7 @@
                 }
               }
             },
-            "description": "`no-account`: a mine list or write, or a position, on a call that names no account\n`not-a-file`: a path that is not an absolute file the service reads\n`unknown-format`: a subtitle format outside srt, ass, smi and vtt\n`no-cues`: a subtitle that converts to no cue"
+            "description": "`no-account`: a member route, a list or a position on a call that names no account\n`not-a-file`: a path that is not an absolute file the service reads\n`unknown-format`: a subtitle format outside srt, ass, smi and vtt\n`no-cues`: a subtitle that converts to no cue"
           },
           "502": {
             "content": {
@@ -3561,7 +3561,7 @@
                 }
               }
             },
-            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+            "description": "`no-account`: a member route, a list or a position on a call that names no account"
           },
           "502": {
             "content": {
@@ -3726,7 +3726,7 @@
                 }
               }
             },
-            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+            "description": "`no-account`: a member route, a list or a position on a call that names no account"
           },
           "502": {
             "content": {
@@ -3823,7 +3823,7 @@
                 }
               }
             },
-            "description": "`no-account`: a mine list or write, or a position, on a call that names no account\n`not-a-folder`: a library's path that is not an absolute folder the service reads outside its file root"
+            "description": "`no-account`: a member route, a list or a position on a call that names no account\n`not-a-folder`: a library's path that is not an absolute folder the service reads outside its file root"
           },
           "502": {
             "content": {
@@ -3909,7 +3909,7 @@
                 }
               }
             },
-            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+            "description": "`no-account`: a member route, a list or a position on a call that names no account"
           },
           "502": {
             "content": {
@@ -3998,7 +3998,7 @@
                 }
               }
             },
-            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+            "description": "`no-account`: a member route, a list or a position on a call that names no account"
           },
           "502": {
             "content": {
@@ -4107,7 +4107,7 @@
                 }
               }
             },
-            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+            "description": "`no-account`: a member route, a list or a position on a call that names no account"
           },
           "502": {
             "content": {
@@ -4235,7 +4235,7 @@
                 }
               }
             },
-            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+            "description": "`no-account`: a member route, a list or a position on a call that names no account"
           },
           "502": {
             "content": {
@@ -4335,7 +4335,7 @@
                 }
               }
             },
-            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+            "description": "`no-account`: a member route, a list or a position on a call that names no account"
           },
           "502": {
             "content": {
@@ -4464,7 +4464,7 @@
                 }
               }
             },
-            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+            "description": "`no-account`: a member route, a list or a position on a call that names no account"
           },
           "502": {
             "content": {
@@ -4593,7 +4593,7 @@
                 }
               }
             },
-            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+            "description": "`no-account`: a member route, a list or a position on a call that names no account"
           },
           "502": {
             "content": {
@@ -4680,7 +4680,7 @@
                 }
               }
             },
-            "description": "`no-account`: a mine list or write, or a position, on a call that names no account\n`unknown-episode`: a playlist naming an episode the caller does not read\n`not-in-realm`: a playlist naming an episode its readers would not all read, or a move naming a title of the other realm"
+            "description": "`no-account`: a member route, a list or a position on a call that names no account\n`unknown-episode`: a playlist naming an episode the caller does not read\n`not-in-realm`: a playlist naming an episode its readers would not all read, or a move naming a title of the other realm"
           },
           "502": {
             "content": {
@@ -4766,7 +4766,7 @@
                 }
               }
             },
-            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+            "description": "`no-account`: a member route, a list or a position on a call that names no account"
           },
           "502": {
             "content": {
@@ -4855,7 +4855,7 @@
                 }
               }
             },
-            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+            "description": "`no-account`: a member route, a list or a position on a call that names no account"
           },
           "502": {
             "content": {
@@ -4964,7 +4964,7 @@
                 }
               }
             },
-            "description": "`no-account`: a mine list or write, or a position, on a call that names no account\n`unknown-episode`: a playlist naming an episode the caller does not read\n`not-in-realm`: a playlist naming an episode its readers would not all read, or a move naming a title of the other realm"
+            "description": "`no-account`: a member route, a list or a position on a call that names no account\n`unknown-episode`: a playlist naming an episode the caller does not read\n`not-in-realm`: a playlist naming an episode its readers would not all read, or a move naming a title of the other realm"
           },
           "502": {
             "content": {
@@ -5078,7 +5078,7 @@
                 }
               }
             },
-            "description": "`no-account`: a mine list or write, or a position, on a call that names no account\n`unknown-episode`: a playlist naming an episode the caller does not read\n`not-in-realm`: a playlist naming an episode its readers would not all read, or a move naming a title of the other realm"
+            "description": "`no-account`: a member route, a list or a position on a call that names no account\n`unknown-episode`: a playlist naming an episode the caller does not read\n`not-in-realm`: a playlist naming an episode its readers would not all read, or a move naming a title of the other realm"
           },
           "502": {
             "content": {
@@ -5172,7 +5172,7 @@
                 }
               }
             },
-            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+            "description": "`no-account`: a member route, a list or a position on a call that names no account"
           },
           "502": {
             "content": {
@@ -5279,7 +5279,7 @@
                 }
               }
             },
-            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+            "description": "`no-account`: a member route, a list or a position on a call that names no account"
           },
           "502": {
             "content": {
@@ -5386,7 +5386,7 @@
                 }
               }
             },
-            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+            "description": "`no-account`: a member route, a list or a position on a call that names no account"
           },
           "502": {
             "content": {
@@ -5470,7 +5470,7 @@
                 }
               }
             },
-            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+            "description": "`no-account`: a member route, a list or a position on a call that names no account"
           },
           "502": {
             "content": {
@@ -6268,7 +6268,7 @@
                 }
               }
             },
-            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+            "description": "`no-account`: a member route, a list or a position on a call that names no account"
           },
           "502": {
             "content": {
@@ -6357,7 +6357,7 @@
                 }
               }
             },
-            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+            "description": "`no-account`: a member route, a list or a position on a call that names no account"
           },
           "502": {
             "content": {
@@ -6449,7 +6449,7 @@
                 }
               }
             },
-            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+            "description": "`no-account`: a member route, a list or a position on a call that names no account"
           },
           "502": {
             "content": {
@@ -6541,7 +6541,7 @@
                 }
               }
             },
-            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+            "description": "`no-account`: a member route, a list or a position on a call that names no account"
           },
           "502": {
             "content": {
@@ -6727,7 +6727,7 @@
                 }
               }
             },
-            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+            "description": "`no-account`: a member route, a list or a position on a call that names no account"
           },
           "502": {
             "content": {
@@ -6814,7 +6814,7 @@
                 }
               }
             },
-            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+            "description": "`no-account`: a member route, a list or a position on a call that names no account"
           },
           "502": {
             "content": {
@@ -6898,7 +6898,7 @@
                 }
               }
             },
-            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+            "description": "`no-account`: a member route, a list or a position on a call that names no account"
           },
           "502": {
             "content": {
@@ -6987,7 +6987,7 @@
                 }
               }
             },
-            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+            "description": "`no-account`: a member route, a list or a position on a call that names no account"
           },
           "502": {
             "content": {
@@ -7096,7 +7096,7 @@
                 }
               }
             },
-            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+            "description": "`no-account`: a member route, a list or a position on a call that names no account"
           },
           "502": {
             "content": {
@@ -7188,7 +7188,7 @@
                 }
               }
             },
-            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+            "description": "`no-account`: a member route, a list or a position on a call that names no account"
           },
           "502": {
             "content": {
@@ -7323,7 +7323,7 @@
                 }
               }
             },
-            "description": "`no-account`: a mine list or write, or a position, on a call that names no account\n`not-a-video`: a filed file whose extension is no video's or in which no video stream is found\n`not-a-file`: a path that is not an absolute file the service reads"
+            "description": "`no-account`: a member route, a list or a position on a call that names no account\n`not-a-video`: a filed file whose extension is no video's or in which no video stream is found\n`not-a-file`: a path that is not an absolute file the service reads"
           },
           "500": {
             "content": {
@@ -7429,7 +7429,7 @@
                 }
               }
             },
-            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+            "description": "`no-account`: a member route, a list or a position on a call that names no account"
           },
           "502": {
             "content": {
@@ -7520,7 +7520,7 @@
                 }
               }
             },
-            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+            "description": "`no-account`: a member route, a list or a position on a call that names no account"
           },
           "502": {
             "content": {
@@ -7649,7 +7649,7 @@
                 }
               }
             },
-            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+            "description": "`no-account`: a member route, a list or a position on a call that names no account"
           },
           "502": {
             "content": {
@@ -7733,7 +7733,7 @@
                 }
               }
             },
-            "description": "`no-account`: a mine list or write, or a position, on a call that names no account"
+            "description": "`no-account`: a member route, a list or a position on a call that names no account"
           },
           "502": {
             "content": {

@@ -171,11 +171,17 @@ impl Relations {
     }
   }
 
-  /// One relation written; writing one that stands changes nothing.
+  /// One relation written; writing one that stands changes nothing. A subject the account service does not
+  /// hold is `forbidden`.
   pub async fn write(&self, tuple: &Tuple) -> Result<(), ApiError> {
     let (status, _) = self.ask(Method::PUT, "/relations", Some(tuple.body())).await?;
     if status.is_success() {
       Ok(())
+    } else if status == StatusCode::NOT_FOUND {
+      Err(ApiError::forbidden(format!(
+        "The account service holds no {}, so it owns nothing here.",
+        tuple.subject
+      )))
     } else {
       Err(unanswered(&format!("PUT /relations answered {status} for {}", tuple.subject)))
     }

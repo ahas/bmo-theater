@@ -75,9 +75,9 @@ users and ownership; the theater keeps no permission rule and no account stands 
   does not answer, nothing is allowed.
 - **Members made before this rule** have their owners written as the service starts, from the account each row
   records (its owner in `mine`, its creator in `organization`, a library's title falling back to its
-  library's), each marked in `relation_marks` once written. A row that records no account is written nothing,
-  stays out of everyone's reach and is named in the log, and a write that fails is tried again at the next
-  start.
+  library's), each marked in `relation_marks` once written. A row that records no account, or one the account
+  service does not hold, is written nothing, stays out of everyone's reach and is named in the log; any other
+  write that fails is tried again at the next start.
 
 ## Libraries and scans
 
@@ -317,8 +317,7 @@ Every screen keeps to the event stream, so what changes anywhere is shown where 
 
 The rows a screen shows are the reader standing there's. The library, the playlists and the libraries read
 their realm's rows again every time they open, letting go of what an earlier opening held before the new
-reading answers; a title's screen reads its title and its episodes the same way, and every screen asks again
-whether its reader administers the theater. The console hands the same page to another reader without drawing
+reading answers; a title's screen reads its title and its episodes the same way. The console hands the same page to another reader without drawing
 it again, so nothing read for one reader may stand as another's.
 
 The bar over a screen and the row under it keep bmo-ui's console plugin contract (bmo-ui
