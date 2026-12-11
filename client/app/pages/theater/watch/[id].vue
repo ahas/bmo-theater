@@ -343,14 +343,14 @@ async function load(): Promise<void> {
     await Promise.all([
       // An episode watched by a grant opens nothing of its title, so its title is not asked for.
       read.granted ? Promise.resolve() : readTitleOf(read.titleId, first),
-      store.loadSubtitles(read.id).catch(() => []),
+      store.loadSubtitles(read.id),
       Number.isSafeInteger(playlistId) && playlistId > 0 ? loadPlaylist(playlistId, first) : Promise.resolve((playlist.value = null))
     ]);
 
     track.value = firstTrack(store.subtitles.value[read.id] ?? [], locale.value);
     tracksRead.value = true;
 
-    if (!playlist.value && !read.granted && !store.episodes.value[read.titleId]) await store.loadEpisodes(read.titleId).catch(() => undefined);
+    if (!playlist.value && !read.granted && !store.episodes.value[read.titleId]) await store.loadEpisodes(read.titleId);
   } catch (error) {
     failed.value = t(refusalWord(error));
   } finally {
@@ -402,7 +402,7 @@ function keep(episodeOf: number, seconds: number): void {
 
 // A position set as the page goes away, by the one call that outlives the page.
 function keepLeaving(episodeOf: number, seconds: number): void {
-  void relayCall(SERVICE, paths.position(episodeOf), { method: "PUT", keepalive: true, body: { seconds } }).catch(() => undefined);
+  void relayCall(SERVICE, paths.position(episodeOf), { method: "PUT", keepalive: true, body: { seconds } }).catch(store.positionLost);
 }
 
 // The end counts the episode watched; what plays next is asked for by the player where the viewer leaves autoplay
@@ -428,7 +428,7 @@ function goNext(play: boolean): void {
 // The share dialog is the layer's; where the focus goes as it comes and goes is said here.
 useDialogFocus(sharingOpen);
 
-useTheaterEvents(() => void store.loadEpisode(episodeId.value).catch(() => undefined));
+useTheaterEvents(() => void store.loadEpisode(episodeId.value).catch(store.failWith));
 
 // The playlist kept as the stream tells it changed.
 watch(

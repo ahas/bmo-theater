@@ -269,6 +269,18 @@ describe("refused writes", () => {
     expect(refusalWord(failed)).toBe("theater.error.unreachable");
   });
 
+  test("a position that did not land is told once, until one lands", async () => {
+    const notices: Notice[] = [];
+    const store = createTheaterStore({
+      api: createTheaterApi(unreachable, () => Promise.reject(new Error("down"))),
+      tell: (notice) => notices.push(notice)
+    });
+
+    expect(await store.setPosition(11, 10)).toBeNull();
+    expect(await store.setPosition(11, 20)).toBeNull();
+    expect(notices.map((notice) => notice.title)).toEqual(["theater.error.unreachable"]);
+  });
+
   test("a subtitle of an unknown format is refused in the words of its code", async () => {
     using standIn = startStandIn({ titles: [title(1, "mine", "Pilot")], episodes: [episode(11, 1, "mine")] });
 

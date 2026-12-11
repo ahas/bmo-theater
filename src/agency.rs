@@ -26,8 +26,8 @@ pub struct Agency {
 impl Agency {
   /// The agency as the settings' `[agency]` names it, else as the env file under the data root does: an install
   /// made before the theater asked the agency gains the file, never a table in its settings file.
-  pub fn new(named: &settings::Agency, data_root: &Path) -> Self {
-    let file = env_file::read(&data_root.join(ENV_FILE));
+  pub fn new(named: &settings::Agency, data_root: &Path) -> Result<Self, String> {
+    let file = env_file::read(&data_root.join(ENV_FILE))?;
     let either = |set: &str, variable: &str| {
       Some(set.trim().to_owned())
         .filter(|value| !value.is_empty())
@@ -36,14 +36,20 @@ impl Agency {
     };
     let address = either(&named.address, ADDRESS_VARIABLE).trim_end_matches('/').to_owned();
     let token = either(&named.token, TOKEN_VARIABLE);
-    let client = (!address.is_empty() && !token.is_empty())
-      .then(|| bmo_app_transport::apply(reqwest::Client::builder(), &address).build().ok())
-      .flatten();
-    Self {
+    let client = if address.is_empty() || token.is_empty() {
+      None
+    } else {
+      Some(
+        bmo_app_transport::apply(reqwest::Client::builder(), &address)
+          .build()
+          .map_err(|why| format!("the road to the agency {address} does not build: {why}"))?,
+      )
+    };
+    Ok(Self {
       address,
       token,
       client,
-    }
+    })
   }
 
   /// The folders that are the account's own ground, as the agency answers them. No clock bounds the call.
@@ -60,7 +66,10 @@ impl Agency {
     if !status.is_success() {
       return Err(unanswered(&format!("/person-ground answered {status}")));
     }
-    let answered: Value = answer.json().await.unwrap_or(Value::Null);
+    let answered: Value = answer
+      .json()
+      .await
+      .map_err(|why| unanswered(&format!("/person-ground answered a body that did not read: {why}")))?;
     let folders = answered
       .get("folders")
       .and_then(Value::as_array)

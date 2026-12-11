@@ -31,17 +31,18 @@ pub struct App {
 }
 
 impl App {
-  pub fn new(settings: Settings, pool: PgPool, face: Option<ConsoleFace>) -> Arc<Self> {
-    let relations = Relations::new(AccountService::read(&settings.data_root()));
-    let agency = Agency::new(&settings.agency, &settings.data_root());
-    Arc::new(Self {
+  pub fn new(settings: Settings, pool: PgPool, face: Option<ConsoleFace>) -> Result<Arc<Self>, String> {
+    let data_root = settings.data_root()?;
+    let relations = Relations::new(AccountService::read(&data_root)?)?;
+    let agency = Agency::new(&settings.agency, &data_root)?;
+    Ok(Arc::new(Self {
       agency,
       settings,
       pool,
       events: Events::new(),
       face,
       relations,
-    })
+    }))
   }
 
   /// Whether the caller holds `relation` on any of `objects`, as the account service answers.

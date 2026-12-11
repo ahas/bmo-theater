@@ -114,28 +114,40 @@ struct Reach<'a> {
   account: &'a str,
 }
 
-/// The data root: the record's, else this process's, else the deployment's conventional one under the home.
-pub fn data_root(session: &Session) -> PathBuf {
+/// The data root: the record's, else this process's, else the deployment's conventional one under the home; an
+/// error where none is named and no home stands.
+pub fn data_root(session: &Session) -> Result<PathBuf, String> {
   session
     .variables
     .get(DATA_ROOT_VARIABLE)
     .map(PathBuf::from)
     .or_else(|| std::env::var(DATA_ROOT_VARIABLE).ok().map(PathBuf::from))
-    .or_else(|| std::env::var("HOME").ok().map(|home| PathBuf::from(home).join(".local/share/bmo/data")))
-    .unwrap_or_else(|| PathBuf::from("/nonexistent"))
+    .or_else(|| {
+      std::env::var("HOME")
+        .ok()
+        .filter(|home| !home.is_empty())
+        .map(|home| PathBuf::from(home).join(".local/share/bmo/data"))
+    })
+    .ok_or_else(|| {
+      format!("no data root is named: set {DATA_ROOT_VARIABLE}, or HOME for the conventional one")
+    })
 }
 
-/// An env file's variables; none where it does not stand or does not read.
-pub(crate) fn env_file(path: &Path) -> BTreeMap<String, String> {
+/// An env file's variables; none where it does not stand, an error naming the file where it stands and does not
+/// read.
+pub(crate) fn env_file(path: &Path) -> Result<BTreeMap<String, String>, String> {
+  if !path.exists() {
+    return Ok(BTreeMap::new());
+  }
   dotenvy::from_path_iter(path)
-    .map(|lines| lines.filter_map(Result::ok).collect())
-    .unwrap_or_default()
+    .and_then(|lines| lines.collect())
+    .map_err(|why| format!("{} could not be read: {why}", path.display()))
 }
 
 /// The service: `THEATER_ADDRESS` and `THEATER_TOKEN` of the call's environment, else of the data root's
 /// `env/theater.env`.
 pub fn service(session: &Session) -> Result<Service, String> {
-  let file = env_file(&data_root(session).join(ENV_FILE));
+  let file = env_file(&data_root(session)?.join(ENV_FILE))?;
   let variable = |name: &str| {
     std::env::var(name)
       .ok()

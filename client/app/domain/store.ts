@@ -348,15 +348,29 @@ export function createTheaterStore(options: StoreOptions) {
     progress.value = next;
   }
 
-  /** Sets the viewer's position, quietly: a position that did not land is set again by the next one. */
+  // A position that does not land is told once; the next one that lands lets the failure be told again.
+  let positionTold = false;
+
+  /** Tells a position that did not land, once until one lands. */
+  function positionLost(error: unknown): void {
+    if (positionTold) return;
+
+    positionTold = true;
+    failWith(error);
+  }
+
+  /** Sets the viewer's position; one that did not land is told once and set again by the next. */
   async function setPosition(episodeId: number, seconds: number, done?: boolean): Promise<Position | null> {
     try {
       const position = await api.setPosition(episodeId, seconds, done);
 
       putPosition(position);
+      positionTold = false;
 
       return position;
-    } catch {
+    } catch (error) {
+      positionLost(error);
+
       return null;
     }
   }
@@ -815,6 +829,8 @@ export function createTheaterStore(options: StoreOptions) {
     deleteEpisode,
     file,
     setPosition,
+    positionLost,
+    failWith,
     loadPlaylists,
     loadPlaylist,
     makePlaylist,

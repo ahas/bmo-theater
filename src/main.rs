@@ -84,8 +84,11 @@ async fn main() -> ExitCode {
           Ok(())
         }
         Verb::ToolEnv { data_root } => {
-          let root = data_root.unwrap_or_else(|| settings.data_root());
-          write_env(&settings, &root).map(|written| match written {
+          let root = match data_root {
+            Some(root) => Ok(root),
+            None => settings.data_root(),
+          };
+          root.and_then(|root| write_env(&settings, &root)).map(|written| match written {
             Written::Written(path) => println!("written {}", path.display()),
             Written::Unchanged(path) => println!("unchanged {}", path.display()),
           })

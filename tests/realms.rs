@@ -379,3 +379,19 @@ async fn playlists_hold_what_their_readers_read_and_answer_each_viewers_progress
   assert_eq!(title_progress["next"].as_i64(), Some(second));
   service.stop().await;
 }
+
+#[tokio::test]
+async fn a_title_whose_stored_labels_do_not_read_is_refused_not_read_as_none() {
+  let service = Service::start().await;
+  let title = service.seed_title("mine", MEMBER_A, "Own").await;
+  sqlx::query("UPDATE titles SET labels = 'not json' WHERE id = $1")
+    .bind(title)
+    .execute(&service.pool)
+    .await
+    .unwrap();
+  let (status, refused) = service.member(MEMBER_A, Method::GET, &format!("/titles/{title}"), None).await;
+  assert_eq!((status, refused["code"].as_str()), (500, Some("failed")), "{refused}");
+  let said = refused["error"].as_str().unwrap_or_default();
+  assert!(said.contains("the title labels") && said.contains("not json"), "{said}");
+  service.stop().await;
+}

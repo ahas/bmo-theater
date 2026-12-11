@@ -84,7 +84,7 @@ pub async fn serve_on(
       }
     }
   };
-  let app = App::new(settings, pool, face);
+  let app = App::new(settings, pool, face)?;
   if let Some(why) = app.unready() {
     eprintln!("bmo-theater: {why}");
   }

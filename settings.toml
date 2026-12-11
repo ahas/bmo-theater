@@ -7,7 +7,7 @@ listen = "127.0.0.1:13128"
 # The service token every caller but the console presents. A deployment names its own; empty lets no one in.
 token = ""
 # The data root under which `tool-env` writes env/theater.env; the deployment's conventional one under the home
-# where empty.
+# where empty, and no home stops the start.
 data_root = ""
 
 # The console bundle the service serves (docs/api.md, 「Console」).

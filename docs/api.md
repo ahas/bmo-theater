@@ -458,12 +458,15 @@ The theater calls two other units, each on the road bmo-app-transport gives a un
 and with no clock bound; a call either does not answer is refused 502 `access-unchecked`:
 
 - **The account service** (bmo-web), its address and token `WEB_ADDRESS` and `WEB_TOKEN` of the process's
-  environment, else of the data root's `env/web.env`: `POST /relations/check` and `/relations/checks` to judge
+  environment, else of the data root's `env/web.env`, the start stopping with the missing name where either stands
+  in neither: `POST /relations/check` and `/relations/checks` to judge
   a call, `PUT` and `DELETE /relations` to write and take back an owner or a grant, and `GET /users/{id}/unit`
   for the company an account stands in.
 - **The agency** (`[agency] address`, `[agency] token`, else `AGENCY_ADDRESS` and `AGENCY_TOKEN` of the data
   root's `env/theater-agency.env`, which the theater's install writes): `GET /person-ground/{account}`, the folders
   that are an account's own, which a library's folder and a file filed by path must stand inside.
+  An env file that stands and does not read stops the start naming the file; one that does not stand names nothing.
+  An answer of a success whose body is no JSON is refused 502 `access-unchecked` like one that does not answer.
 
 It runs two commands, each named by the settings (`[media] ffprobe` and
 `[media] ffmpeg`), each waited on however long it takes:
@@ -525,7 +528,7 @@ the environment.
 |---|---|---|
 | `server` | `listen` | where the service answers, `host:port` |
 | `server` | `token` | the service token; an empty one lets no caller in |
-| `server` | `data_root` | the data root under which `tool-env` writes `env/theater.env` |
+| `server` | `data_root` | the data root under which `tool-env` writes `env/theater.env`; where empty, `~/.local/share/bmo/data`, and no home stops the start |
 | `console` | `token` | the console credential; empty, the console reaches nothing |
 | `console` | `folder` | the console bundle's built folder (`client/dist` where none is set; a relative one read from where the process starts) |
 | `database` | `url` | the PostgreSQL database the theater's tables stand in |

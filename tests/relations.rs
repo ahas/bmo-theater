@@ -5,6 +5,10 @@
 use reqwest::Method;
 use serde_json::json;
 
+use bmo_theater::agency::Agency;
+use bmo_theater::relations::AccountService;
+use bmo_theater::settings::Settings;
+
 use crate::support::{COMPANY, MEMBER_A, MEMBER_B, Service, scratch};
 
 /// An account the account service holds no user for.
@@ -253,4 +257,72 @@ async fn the_start_writes_the_relations_rows_made_before_carry() {
     .unwrap();
   assert!(!marked, "and its row is asked again at the next start");
   service.stop().await;
+}
+
+#[tokio::test]
+async fn a_success_the_account_service_answers_in_no_json_is_refused_unchecked() {
+  let service = Service::start().await;
+  let title = service.seed_title("mine", MEMBER_A, "Own").await;
+  service.directory.set_garbled(true);
+  let (status, refused) = service.member(MEMBER_A, Method::GET, &format!("/titles/{title}"), None).await;
+  assert_eq!((status, refused["code"].as_str()), (502, Some("access-unchecked")), "{refused}");
+  service.stop().await;
+}
+
+#[tokio::test]
+async fn a_success_the_agency_answers_in_no_json_is_refused_unchecked() {
+  let service = Service::start().await;
+  let home = scratch();
+  service.directory.ground(MEMBER_A, vec![home.clone()]);
+  service.directory.set_garbled(true);
+  let (status, refused) = service
+    .member(
+      MEMBER_A,
+      Method::POST,
+      "/libraries",
+      Some(json!({ "path": home.to_string_lossy(), "realm": "mine" })),
+    )
+    .await;
+  assert_ne!(status, 201, "{refused}");
+  assert_eq!(refused["code"].as_str(), Some("access-unchecked"), "{refused}");
+  service.stop().await;
+  let _ = std::fs::remove_dir_all(home);
+}
+
+#[test]
+fn an_account_service_named_nowhere_stops_the_start_naming_what_is_missing() {
+  let root = scratch();
+  let refused = AccountService::read(&root).unwrap_err();
+  assert!(refused.contains("WEB_ADDRESS") && refused.contains("env/web.env"), "{refused}");
+  std::fs::create_dir_all(root.join("env")).unwrap();
+  std::fs::write(root.join("env/web.env"), "WEB_ADDRESS=http://127.0.0.1:1\n").unwrap();
+  let refused = AccountService::read(&root).unwrap_err();
+  assert!(refused.contains("WEB_TOKEN"), "{refused}");
+  let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn an_env_file_that_stands_and_does_not_read_stops_the_start_naming_the_file() {
+  let root = scratch();
+  std::fs::create_dir_all(root.join("env")).unwrap();
+  std::fs::write(root.join("env/web.env"), "WEB_ADDRESS=http://x\n(not a line\n").unwrap();
+  let refused = AccountService::read(&root).unwrap_err();
+  assert!(refused.contains("env/web.env") && refused.contains("could not be read"), "{refused}");
+  std::fs::write(root.join("env/theater-agency.env"), "(not a line\n").unwrap();
+  let named = Settings::read(&root, Some(Default::default())).unwrap();
+  let refused = Agency::new(&named.agency, &root).unwrap_err();
+  assert!(refused.contains("env/theater-agency.env"), "{refused}");
+  let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn a_data_root_the_settings_and_the_home_both_leave_unnamed_is_refused() {
+  let root = scratch();
+  let mut settings = Settings::read(&root, Some(Default::default())).unwrap();
+  settings.server.data_root = root.clone();
+  assert_eq!(settings.data_root().unwrap(), root);
+  settings.server.data_root = std::path::PathBuf::new();
+  let refused = settings.data_root_in(None).unwrap_err();
+  assert!(refused.contains("data_root") && refused.contains("HOME"), "{refused}");
+  let _ = std::fs::remove_dir_all(root);
 }

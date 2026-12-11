@@ -369,3 +369,18 @@ fn an_episode_reads_as_one_line() {
     "label": "", "available": true, "position": { "seconds": 30.0, "done": false } }));
   assert_eq!(line, "episode 3 · S06E35 Finale · 11:01 · watched to 0:30");
 }
+
+#[test]
+fn a_service_env_file_that_stands_and_does_not_read_is_refused_naming_the_file() {
+  let root =
+    std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("tool-env-{}", std::process::id()));
+  let _ = std::fs::remove_dir_all(&root);
+  std::fs::create_dir_all(root.join("env")).unwrap();
+  std::fs::write(root.join("env/theater.env"), "THEATER_ADDRESS=http://x\n(not a line\n").unwrap();
+  let session = Session {
+    variables: [(DATA_ROOT_VARIABLE.to_owned(), root.to_string_lossy().into_owned())].into(),
+  };
+  let refused = theater_tool::service(&session).unwrap_err();
+  assert!(refused.contains("theater.env") && refused.contains("could not be read"), "{refused}");
+  let _ = std::fs::remove_dir_all(root);
+}

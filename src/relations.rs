@@ -24,7 +24,7 @@ pub const EDITOR: &str = "editor";
 pub const VIEWER: &str = "viewer";
 
 /// The account service as the theater reaches it: its base address and its bearer token.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AccountService {
   pub address: String,
   pub token: String,
@@ -32,26 +32,29 @@ pub struct AccountService {
 
 impl AccountService {
   /// The account service as the data root names it: each variable stands first in the process's own
-  /// environment, else in the web unit's env file under the data root.
-  pub fn read(data_root: &Path) -> Self {
-    let file = env_file::read(&data_root.join(ENV_FILE));
+  /// environment, else in the web unit's env file under the data root. A variable that stands in neither is an
+  /// error naming it and the file.
+  pub fn read(data_root: &Path) -> Result<Self, String> {
+    let path = data_root.join(ENV_FILE);
+    let file = env_file::read(&path)?;
     let named = |name: &str| {
       std::env::var(name)
         .ok()
         .or_else(|| file.get(name).cloned())
         .map(|value| value.trim().to_owned())
         .filter(|value| !value.is_empty())
+        .ok_or_else(|| {
+          format!(
+            "the account service is not named: set {name} in the environment or in {}",
+            path.display()
+          )
+        })
     };
 
-    Self {
-      address: named(ADDRESS_VARIABLE).unwrap_or_default().trim_end_matches('/').to_owned(),
-      token: named(TOKEN_VARIABLE).unwrap_or_default(),
-    }
-  }
-
-  /// Whether the account service is named at all; a deployment that names none answers every check unreadable.
-  pub fn named(&self) -> bool {
-    !self.address.is_empty() && !self.token.is_empty()
+    Ok(Self {
+      address: named(ADDRESS_VARIABLE)?.trim_end_matches('/').to_owned(),
+      token: named(TOKEN_VARIABLE)?,
+    })
   }
 }
 
@@ -89,16 +92,18 @@ pub fn object(kind: &str, id: i64) -> String {
 #[derive(Clone, Debug)]
 pub struct Relations {
   service: AccountService,
-  client: Option<reqwest::Client>,
+  client: reqwest::Client,
 }
 
 impl Relations {
-  pub fn new(service: AccountService) -> Self {
-    let client = service
-      .named()
-      .then(|| bmo_app_transport::apply(reqwest::Client::builder(), &service.address).build().ok())
-      .flatten();
-    Self { service, client }
+  pub fn new(service: AccountService) -> Result<Self, String> {
+    let client =
+      bmo_app_transport::apply(reqwest::Client::builder(), &service.address)
+        .build()
+        .map_err(|why| {
+          format!("the road to the account service {} does not build: {why}", service.address)
+        })?;
+    Ok(Self { service, client })
   }
 
   /// One call to the account service, its status and its JSON body. No clock bounds it: a call the service
@@ -109,9 +114,8 @@ impl Relations {
     path: &str,
     body: Option<Value>,
   ) -> Result<(StatusCode, Value), ApiError> {
-    let client = self.client.as_ref().ok_or_else(|| unanswered("no account service is named"))?;
     let url = format!("{}{path}", self.service.address);
-    let mut request = client.request(method, &url).bearer_auth(&self.service.token);
+    let mut request = self.client.request(method, &url).bearer_auth(&self.service.token);
     if let Some(body) = &body {
       request = request.json(body);
     }
@@ -120,7 +124,7 @@ impl Relations {
       .await
       .map_err(|why| unanswered(&format!("the account service did not answer: {why}")))?;
     let status = answer.status();
-    let answered = answer.json().await.unwrap_or(Value::Null);
+    let answered = read_body(answer, path).await?;
     Ok((status, answered))
   }
 
@@ -198,6 +202,24 @@ impl Relations {
       return Err(unanswered(&format!("/users/{id}/unit answered {status}")));
     }
     Ok(answered.pointer("/company/id").and_then(Value::as_i64))
+  }
+}
+
+/// An answer's JSON body: none where the body is empty, an error where it is there and does not read. A refusal's
+/// body is read only for what it adds; the status says the refusal.
+async fn read_body(answer: reqwest::Response, path: &str) -> Result<Value, ApiError> {
+  let refused = !answer.status().is_success();
+  let bytes = answer
+    .bytes()
+    .await
+    .map_err(|why| unanswered(&format!("the account service's answer to {path} did not read: {why}")))?;
+  if bytes.is_empty() {
+    return Ok(Value::Null);
+  }
+  match serde_json::from_slice(&bytes) {
+    Ok(body) => Ok(body),
+    Err(_) if refused => Ok(Value::Null),
+    Err(why) => Err(unanswered(&format!("the account service's answer to {path} is not JSON: {why}"))),
   }
 }
 

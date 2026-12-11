@@ -129,7 +129,8 @@ pub fn title_of(row: &PgRow) -> Read<(Title, Standing)> {
       name: row.try_get("name")?,
       kind: TitleKind::of(&kind).ok_or_else(|| decode("the title kind", &kind))?,
       description: row.try_get("description")?,
-      labels: serde_json::from_str::<BTreeMap<String, String>>(&labels).unwrap_or_default(),
+      labels: serde_json::from_str::<BTreeMap<String, String>>(&labels)
+        .map_err(|why| decode("the title labels", &format!("{labels} ({why})")))?,
       library_id: row.try_get("library_id")?,
       episode_count: row.try_get("episode_count")?,
       has_poster: row.try_get("has_poster")?,

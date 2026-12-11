@@ -88,7 +88,7 @@ pub struct Agency {
 impl Settings {
   /// The settings of this process: its settings folder, then its environment.
   pub fn load() -> Result<Self, String> {
-    Self::read(&folder(), None)
+    Self::read(&folder()?, None)
   }
 
   /// The settings read from `dir`, then from `environment` where it is given and from the process's own
@@ -110,14 +110,24 @@ impl Settings {
       .map_err(|why| format!("the settings could not be read: {why}"))
   }
 
-  /// The data root: the settings', else the deployment's conventional one under the home.
-  pub fn data_root(&self) -> PathBuf {
+  /// The data root: the settings', else the deployment's conventional one under the home; an error where the
+  /// settings name none and no home stands.
+  pub fn data_root(&self) -> Result<PathBuf, String> {
+    self.data_root_in(std::env::var_os("HOME"))
+  }
+
+  /// The data root where the home is `home`.
+  pub fn data_root_in(&self, home: Option<std::ffi::OsString>) -> Result<PathBuf, String> {
     if !self.server.data_root.as_os_str().is_empty() {
-      return self.server.data_root.clone();
+      return Ok(self.server.data_root.clone());
     }
-    std::env::var_os("HOME")
+    home
+      .filter(|home| !home.is_empty())
       .map(|home| PathBuf::from(home).join(".local/share/bmo/data"))
-      .unwrap_or_else(|| PathBuf::from("data"))
+      .ok_or_else(|| {
+        "no data root is named: set [server] data_root, or HOME so the conventional one under it stands"
+          .to_owned()
+      })
   }
 
   /// The service's own base address, as a caller on this machine reaches it.
@@ -133,15 +143,16 @@ impl Settings {
 }
 
 /// The settings folder: the one the environment names, else the folder above the one holding the binary, a
-/// deployment's root.
-fn folder() -> PathBuf {
-  std::env::var_os(SETTINGS_FOLDER)
-    .filter(|named| !named.is_empty())
-    .map(PathBuf::from)
-    .or_else(|| {
-      let binary = std::env::current_exe().ok()?;
-
-      Some(binary.parent()?.parent()?.to_path_buf())
-    })
-    .unwrap_or_else(|| PathBuf::from("."))
+/// deployment's root; an error where the binary's own place cannot be read.
+fn folder() -> Result<PathBuf, String> {
+  if let Some(named) = std::env::var_os(SETTINGS_FOLDER).filter(|named| !named.is_empty()) {
+    return Ok(PathBuf::from(named));
+  }
+  let binary = std::env::current_exe()
+    .map_err(|why| format!("no settings folder is named: set {SETTINGS_FOLDER} ({why})"))?;
+  binary
+    .parent()
+    .and_then(Path::parent)
+    .map(Path::to_path_buf)
+    .ok_or_else(|| format!("no settings folder is named: set {SETTINGS_FOLDER}"))
 }

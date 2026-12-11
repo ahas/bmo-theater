@@ -187,6 +187,8 @@ pub struct Directory {
   down: Arc<AtomicBool>,
   /// Whether the agency answers 503, as one that is down.
   agency_down: Arc<AtomicBool>,
+  /// Whether the checks and the agency answer 200 with a body that is no JSON.
+  garbled: Arc<AtomicBool>,
 }
 
 impl Directory {
@@ -261,6 +263,11 @@ impl Directory {
     self.agency_down.store(down, Ordering::SeqCst);
   }
 
+  /// The checks and the agency answering a body that reads as no JSON, or answering well again.
+  pub fn set_garbled(&self, garbled: bool) {
+    self.garbled.store(garbled, Ordering::SeqCst);
+  }
+
   /// The account service down, or answering again.
   pub fn set_down(&self, down: bool) {
     self.down.store(down, Ordering::SeqCst);
@@ -295,6 +302,9 @@ impl Directory {
       if let Some(refused) = directory.refused(&headers) {
         return refused;
       }
+      if directory.garbled.load(Ordering::SeqCst) {
+        return "not json".into_response();
+      }
       let (subject, relation, object) = Directory::tuple(&body);
       Json(json!({ "allowed": directory.holds(&subject, &relation, &object) })).into_response()
     }
@@ -305,6 +315,9 @@ impl Directory {
     ) -> Response {
       if let Some(refused) = directory.refused(&headers) {
         return refused;
+      }
+      if directory.garbled.load(Ordering::SeqCst) {
+        return "not json".into_response();
       }
       let allowed: Vec<bool> = body["checks"]
         .as_array()
@@ -359,6 +372,9 @@ impl Directory {
     async fn ground(State(directory): State<Directory>, Route(account): Route<String>) -> Response {
       if directory.agency_down.load(Ordering::SeqCst) {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
+      }
+      if directory.garbled.load(Ordering::SeqCst) {
+        return "not json".into_response();
       }
       let folders = directory.grounds.lock().unwrap().get(&account).cloned().unwrap_or_default();
       Json(json!({ "account": account, "folders": folders })).into_response()

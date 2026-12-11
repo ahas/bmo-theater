@@ -56,7 +56,7 @@ impl Acting {
           .to_owned(),
       )
     })?;
-    let (address, token) = receiver(session).ok_or_else(|| {
+    let (address, token) = receiver(session).map_err(refused)?.ok_or_else(|| {
       refused(format!(
         "the receiver is named nowhere this call reads, so whom the call acts for cannot be read; it stands in \
          {RECEIVER_FILE} under the data root, or in {RECEIVER_ADDRESS} and {RECEIVER_TOKEN}"
@@ -177,14 +177,14 @@ fn variable(session: &Session, name: &str) -> Option<String> {
 
 /// The receiver's boundary, as a placed tool finds it: the record's variables, then the environment, then this
 /// file under the call's data root.
-fn receiver(session: &Session) -> Option<(String, String)> {
-  let kept = env_file(&data_root(session).join(RECEIVER_FILE));
+fn receiver(session: &Session) -> Result<Option<(String, String)>, String> {
+  let kept = env_file(&data_root(session)?.join(RECEIVER_FILE))?;
   let named = |name: &str| {
     variable(session, name)
       .or_else(|| kept.get(name).map(|value| value.trim().to_owned()).filter(|value| !value.is_empty()))
   };
 
-  Some((named(RECEIVER_ADDRESS)?, named(RECEIVER_TOKEN)?))
+  Ok(named(RECEIVER_ADDRESS).zip(named(RECEIVER_TOKEN)))
 }
 
 /// The receiver's answer for one supervisor: whose account it acts as and which folders are that account's own,
