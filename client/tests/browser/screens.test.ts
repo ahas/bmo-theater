@@ -705,6 +705,52 @@ describe.skipIf(!ready)("the player's screen", () => {
     },
     TEST_MS
   );
+
+  test(
+    "tells a position that did not land in the layer's one notice, centred at the top of a phone's screen",
+    async () => {
+      let refused = 0;
+      const { context, page } = await open(WIDTHS[1], "light");
+
+      try {
+        // Registered after the realm's answers, so it is asked first: a position set is refused, every other call passes on.
+        await context.route("**/relay/theater/episodes/*/position", (route) => {
+          if (route.request().method() !== "PUT") return route.fallback();
+
+          refused += 1;
+
+          return route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ code: "unavailable", error: "down" }) });
+        });
+        await watching(page, `/theater/watch/${long(6)}`);
+        await page.evaluate(async (seconds) => {
+          const video = document.querySelector<HTMLVideoElement>("[data-player]")!;
+
+          video.muted = true;
+          video.currentTime = seconds;
+          await video.play();
+        }, 120);
+
+        const notice = page.locator("[role=status]").filter({ hasText: word(PACKS.ko, "theater.error.change_failed")! });
+
+        await notice.first().waitFor({ timeout: 30_000 });
+        expect(refused).toBeGreaterThan(0);
+
+        const box = (await notice.first().boundingBox())!;
+        const view = page.viewportSize()!;
+
+        // Centred, inside the gutter the content stands in, and held to the top of the screen.
+        expect(Math.abs(box.x + box.width / 2 - view.width / 2)).toBeLessThanOrEqual(2);
+        expect(box.x).toBeGreaterThanOrEqual(8);
+        expect(box.x + box.width).toBeLessThanOrEqual(view.width - 8);
+        expect(box.y).toBeLessThan(view.height / 4);
+        expect(await page.locator("[role=status]").filter({ hasText: word(PACKS.ko, "theater.error.change_failed")! }).count()).toBe(1);
+        await noSidewaysScroll(page);
+      } finally {
+        await context.close();
+      }
+    },
+    TEST_MS
+  );
 });
 
 // A select's opened list, and the search field the layer stands at its top once it holds more than seven choices.
