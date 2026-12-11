@@ -269,6 +269,14 @@ describe("refused writes", () => {
     expect(refusalWord(failed)).toBe("theater.error.unreachable");
   });
 
+  test("a refusal the pack has no words for is told in the words the caller gives", async () => {
+    const refused = new Refusal(500, "unavailable", "down");
+
+    expect(refusalWord(refused)).toBe("theater.error.change_failed");
+    expect(refusalWord(refused, "theater.error.read_failed")).toBe("theater.error.read_failed");
+    expect(refusalWord(new Refusal(404, "not-found", "gone"), "theater.error.read_failed")).toBe("theater.error.not_found");
+  });
+
   test("a position that did not land is told once, until one lands", async () => {
     const notices: Notice[] = [];
     const store = createTheaterStore({

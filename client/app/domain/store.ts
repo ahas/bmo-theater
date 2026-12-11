@@ -45,11 +45,11 @@ const REFUSAL_WORDS: Record<string, string> = {
   "bad-request": "theater.error.bad_request"
 };
 
-/** The key of the words a failure is told in. */
-export function refusalWord(error: unknown): string {
+/** The key of the words a failure is told in; a refusal the pack has no words for is told in `otherwise`. */
+export function refusalWord(error: unknown, otherwise = "theater.error.change_failed"): string {
   if (error instanceof Unreachable) return "theater.error.unreachable";
 
-  return error instanceof Refusal ? (REFUSAL_WORDS[error.code] ?? "theater.error.change_failed") : "theater.error.change_failed";
+  return error instanceof Refusal ? (REFUSAL_WORDS[error.code] ?? otherwise) : otherwise;
 }
 
 function upsert<T extends { id: number }>(list: T[], item: T): T[] {

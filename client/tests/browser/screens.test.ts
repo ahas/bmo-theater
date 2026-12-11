@@ -753,6 +753,41 @@ describe.skipIf(!ready)("the player's screen", () => {
   );
 });
 
+describe.skipIf(!ready)("the player's screen when a read is refused", () => {
+  for (const [what, pattern] of [
+    ["subtitles", "**/relay/theater/episodes/*/subtitles"],
+    ["episodes", "**/relay/theater/titles/*/episodes"]
+  ] as const) {
+    test(
+      `says the ${what} could not be read on the stage, whole inside a phone's screen`,
+      async () => {
+        const { context, page } = await open(WIDTHS[1], "light");
+
+        try {
+          await context.route(pattern, (route) => route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ code: "unavailable", error: "down" }) }));
+          await page.goto(`${origin}/theater/watch/${made().episodes.find((one) => one.titleId === 1 && one.season === 1 && one.number === 6)!.id}`, { waitUntil: "load" });
+
+          const failed = page.locator("[data-player-stage] [role=alert]", { hasText: word(PACKS.ko, "theater.error.read_failed")! });
+
+          await failed.waitFor({ timeout: 60_000 });
+
+          const box = (await failed.boundingBox())!;
+          const view = page.viewportSize()!;
+
+          expect(box.x).toBeGreaterThanOrEqual(0);
+          expect(box.x + box.width).toBeLessThanOrEqual(view.width);
+          expect(Number.parseFloat(await failed.evaluate((element) => getComputedStyle(element).fontSize))).toBeGreaterThanOrEqual(14);
+          await noSidewaysScroll(page);
+        } finally {
+          await context.close();
+        }
+      },
+      TEST_MS
+    );
+  }
+});
+
+
 // A select's opened list, and the search field the layer stands at its top once it holds more than seven choices.
 const LIST = "[data-slot=focusScope]";
 const CHOICE = `${LIST} [role=option]`;

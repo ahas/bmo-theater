@@ -352,7 +352,7 @@ async function load(): Promise<void> {
 
     if (!playlist.value && !read.granted && !store.episodes.value[read.titleId]) await store.loadEpisodes(read.titleId);
   } catch (error) {
-    failed.value = t(refusalWord(error));
+    failed.value = t(refusalWord(error, "theater.error.read_failed"));
   } finally {
     reading.value = false;
   }

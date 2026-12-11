@@ -63,6 +63,7 @@
       "not_found": "未找到。",
       "not_in_realm": "组织播放列表只能包含组织影院的剧集。",
       "playlists_failed": "无法读取播放列表。",
+      "read_failed": "无法读取。",
       "share_empty": "此链接没有可打开的视频。",
       "share_failed": "无法打开链接。",
       "share_gone": "此链接已过期。",
