@@ -29,7 +29,12 @@ struct Stand {
 
 async fn answered(State(stand): State<Stand>, request: Request) -> Response {
   let header = |name: &str| {
-    request.headers().get(name).and_then(|value| value.to_str().ok()).unwrap_or_default().to_owned()
+    request
+      .headers()
+      .get(name)
+      .and_then(|value| value.to_str().ok())
+      .unwrap_or_default()
+      .to_owned()
   };
   let sent = (header("authorization").trim_start_matches("Bearer ").to_owned(), header("caller-key"));
   let keyed = sent.0 == KEY || sent.1 == KEY;

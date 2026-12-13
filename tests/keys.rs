@@ -89,7 +89,11 @@ async fn a_path_is_filed_by_the_token_or_by_a_key_holding_the_filing() {
   for bearer in [KEY_WEB, CONSOLE] {
     for (path, named) in [(&episodes, &video), (&subtitles, &subtitle)] {
       let (status, refused) = filing(bearer, path.clone(), named).await;
-      assert_eq!((status, refused["code"].as_str()), (403, Some("forbidden")), "{bearer} {path}: {refused}");
+      assert_eq!(
+        (status, refused["code"].as_str()),
+        (403, Some("forbidden")),
+        "{bearer} {path}: {refused}"
+      );
     }
   }
   for bearer in [KEY_AGENCY, TOKEN] {
@@ -149,7 +153,9 @@ async fn a_link_made_before_relations_is_written_at_its_first_opening_and_taken_
     .execute(&service.pool)
     .await
     .unwrap();
-  service.directory.grant(&format!("user:{MEMBER_A}"), "editor", &format!("theater/title:{title}"));
+  service
+    .directory
+    .grant(&format!("user:{MEMBER_A}"), "editor", &format!("theater/title:{title}"));
   let object = link_object(token);
 
   assert_eq!(service.shared(&format!("/shares/{token}"), &[]).await.status().as_u16(), 200);

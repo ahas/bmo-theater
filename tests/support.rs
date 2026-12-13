@@ -195,9 +195,15 @@ fn designed(subject: &str, relation: &str, object: &str) -> bool {
   acting
     || bmo_theater::declared::lines().unwrap().iter().any(|line| {
       (line.subject == subject || (line.subject == "user:*" && subject.starts_with("user:")))
-        && Directory::granting(relation).iter().chain([&relation]).any(|granted| *granted == line.relation)
+        && Directory::granting(relation)
+          .iter()
+          .chain([&relation])
+          .any(|granted| *granted == line.relation)
         && (line.object == object
-          || line.object.strip_suffix(":*").is_some_and(|kind| object.starts_with(&format!("{kind}:"))))
+          || line
+            .object
+            .strip_suffix(":*")
+            .is_some_and(|kind| object.starts_with(&format!("{kind}:"))))
     })
 }
 

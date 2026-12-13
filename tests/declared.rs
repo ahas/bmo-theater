@@ -85,7 +85,8 @@ async fn accounts(statuses: Vec<u16>) -> (String, Declared) {
 /// The settings of a data root at `folder` whose web env file names the account service at `address`.
 fn settings(folder: &Path, address: &str) -> Settings {
   std::fs::create_dir_all(folder.join("env")).unwrap();
-  std::fs::write(folder.join("env/web.env"), format!("WEB_ADDRESS={address}\nWEB_TOKEN=web-token\n")).unwrap();
+  std::fs::write(folder.join("env/web.env"), format!("WEB_ADDRESS={address}\nWEB_TOKEN=web-token\n"))
+    .unwrap();
   let mut settings = Settings::read(folder, Some(Default::default())).unwrap();
   settings.server.data_root = folder.to_path_buf();
   settings

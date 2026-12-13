@@ -427,12 +427,19 @@ fn the_tool_hosts_key_is_read_from_the_data_root_where_one_stands() {
   let root = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("tool-key-read");
   let _ = std::fs::remove_dir_all(&root);
   std::fs::create_dir_all(root.join("env/identity")).unwrap();
-  std::fs::write(root.join("env/theater.env"), "THEATER_ADDRESS=http://127.0.0.1:1\nTHEATER_TOKEN=secret\n").unwrap();
+  std::fs::write(
+    root.join("env/theater.env"),
+    "THEATER_ADDRESS=http://127.0.0.1:1\nTHEATER_TOKEN=secret\n",
+  )
+  .unwrap();
   let session = Session {
     variables: [(DATA_ROOT_VARIABLE.to_owned(), root.to_string_lossy().into_owned())].into(),
   };
 
   assert_eq!(theater_tool::service(&session).expect("the service is found").key, None);
   std::fs::write(root.join(theater_tool::IDENTITY_FILE), "agency-key\n").unwrap();
-  assert_eq!(theater_tool::service(&session).expect("the service is found").key.as_deref(), Some("agency-key"));
+  assert_eq!(
+    theater_tool::service(&session).expect("the service is found").key.as_deref(),
+    Some("agency-key")
+  );
 }
