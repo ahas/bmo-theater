@@ -164,7 +164,16 @@ impl Relations {
   /// One relation written; writing one that stands changes nothing. A subject the account service does not
   /// hold is `forbidden`.
   pub async fn write(&self, tuple: &Tuple) -> Result<(), ApiError> {
-    let (status, _) = self.ask(Method::PUT, "/relations", Some(tuple.body())).await?;
+    self.write_until(tuple, None).await
+  }
+
+  /// One relation written that ends at `ends`, in epoch milliseconds, where one is given.
+  pub async fn write_until(&self, tuple: &Tuple, ends: Option<i64>) -> Result<(), ApiError> {
+    let mut body = tuple.body();
+    if let Some(ends) = ends {
+      body["expiresAt"] = json!(ends);
+    }
+    let (status, _) = self.ask(Method::PUT, "/relations", Some(body)).await?;
     if status.is_success() {
       Ok(())
     } else if status == StatusCode::NOT_FOUND {
@@ -185,6 +194,29 @@ impl Relations {
     } else {
       Err(unanswered(&format!("DELETE /relations answered {status}")))
     }
+  }
+
+  /// Whether the unit behind `key` holds `relation` on `object`, or, for a person `user:<id>`, whether it acts for
+  /// them and they hold it.
+  pub async fn caller_holds(
+    &self,
+    key: &str,
+    relation: &str,
+    object: &str,
+    acting_for: Option<&str>,
+  ) -> Result<bool, ApiError> {
+    let mut body = json!({ "key": key, "relation": relation, "object": object });
+    if let Some(person) = acting_for {
+      body["for"] = json!(person);
+    }
+    let (status, answered) = self.ask(Method::POST, "/callers/check", Some(body)).await?;
+    if !status.is_success() {
+      return Err(unanswered(&format!("/callers/check answered {status}")));
+    }
+    answered
+      .get("holds")
+      .and_then(Value::as_bool)
+      .ok_or_else(|| unanswered("/callers/check answered no holds"))
   }
 
   /// The company an account stands in, the unit its organisation's people share; none where the account

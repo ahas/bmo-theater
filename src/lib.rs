@@ -7,6 +7,7 @@ pub mod api;
 pub mod app;
 pub mod burns;
 pub mod caller;
+pub mod callers;
 pub mod console;
 pub mod db;
 pub mod declared;
@@ -30,6 +31,7 @@ pub mod wire;
 use tokio::net::TcpListener;
 
 use crate::app::App;
+use crate::relations::{AccountService, Relations};
 use crate::settings::Settings;
 use crate::wire::now_ms;
 
@@ -77,7 +79,8 @@ pub async fn serve_on(
     eprintln!("bmo-theater: the console face is not served: no console credential is set");
     None
   } else {
-    match console::face(&settings.console.folder, &settings.console.token) {
+    let accounts = Relations::new(AccountService::read(&settings.data_root()?)?)?;
+    match console::face(&settings.console.folder, console::credential(&settings, accounts)) {
       Ok(face) => Some(face),
       Err(why) => {
         eprintln!("bmo-theater: the console face is not served: {why}");

@@ -175,6 +175,32 @@ pub fn make_video(path: &Path) {
   );
 }
 
+/// The units' keys the stand-in knows, each naming its unit. `acting` holds `act_for` and no line of its own.
+pub const KEY_WEB: &str = "key-web";
+pub const KEY_AGENCY: &str = "key-agency";
+pub const KEY_PROJECT: &str = "key-project";
+pub const KEY_TESTBED: &str = "key-testbed";
+pub const KEY_ACTING: &str = "key-acting";
+
+fn unit_of(key: &str) -> Option<&'static str> {
+  [KEY_WEB, KEY_AGENCY, KEY_PROJECT, KEY_TESTBED, KEY_ACTING]
+    .into_iter()
+    .find(|known| *known == key)
+    .and_then(|known| known.strip_prefix("key-"))
+}
+
+/// Whether the unit's `relations.toml` gives `subject` `relation` on `object`, a kind's line covering its objects.
+fn designed(subject: &str, relation: &str, object: &str) -> bool {
+  let acting = subject == "service:acting" && relation == "act_for" && object.starts_with("theater/user:");
+  acting
+    || bmo_theater::declared::lines().unwrap().iter().any(|line| {
+      (line.subject == subject || (line.subject == "user:*" && subject.starts_with("user:")))
+        && Directory::granting(relation).iter().chain([&relation]).any(|granted| *granted == line.relation)
+        && (line.object == object
+          || line.object.strip_suffix(":*").is_some_and(|kind| object.starts_with(&format!("{kind}:"))))
+    })
+}
+
 /// One relation the stand-in holds: subject, relation, object.
 pub type Held = (String, String, String);
 
@@ -186,6 +212,8 @@ pub type Held = (String, String, String);
 pub struct Directory {
   held: Arc<Mutex<BTreeSet<Held>>>,
   companies: Arc<Mutex<BTreeMap<String, i64>>>,
+  /// The end each relation written with one carries, by its object.
+  ends: Arc<Mutex<BTreeMap<String, i64>>>,
   superusers: Arc<Mutex<BTreeSet<String>>>,
   grounds: Arc<Mutex<BTreeMap<String, Vec<PathBuf>>>>,
   /// The subjects it holds no user or unit for, whose writes it answers 404.
@@ -243,6 +271,16 @@ impl Directory {
       .lock()
       .unwrap()
       .insert((subject.to_owned(), relation.to_owned(), object.to_owned()));
+  }
+
+  /// A relation taken away, as another hand of the account service takes one.
+  pub fn revoke(&self, object: &str) {
+    self.held.lock().unwrap().retain(|(_, _, on)| on != object);
+  }
+
+  /// The end the relation on `object` was written with.
+  pub fn ends_of(&self, object: &str) -> Option<i64> {
+    self.ends.lock().unwrap().get(object).copied()
   }
 
   /// The account placed in a company.
@@ -349,6 +387,9 @@ impl Directory {
       if directory.absent.lock().unwrap().contains(&tuple.0) {
         return (StatusCode::NOT_FOUND, Json(json!({ "error": "no such subject" }))).into_response();
       }
+      if let Some(ends) = body["expiresAt"].as_i64() {
+        directory.ends.lock().unwrap().insert(tuple.2.clone(), ends);
+      }
       directory.held.lock().unwrap().insert(tuple);
       Json(json!({})).into_response()
     }
@@ -387,7 +428,33 @@ impl Directory {
       Json(json!({ "account": account, "folders": folders })).into_response()
     }
 
+    // `for` asks whether the unit acts for the person and the person may, never the unit's own line.
+    async fn caller_check(
+      State(directory): State<Directory>,
+      headers: HeaderMap,
+      Json(body): Json<Value>,
+    ) -> Response {
+      if let Some(refused) = directory.refused(&headers) {
+        return refused;
+      }
+      let word = |name: &str| body[name].as_str().unwrap_or_default().to_owned();
+      let (key, relation, object) = (word("key"), word("relation"), word("object"));
+      let unit = unit_of(&key);
+      let holds = unit.is_some_and(|unit| {
+        let subject = format!("service:{unit}");
+        match body["for"].as_str() {
+          None => designed(&subject, &relation, &object),
+          Some(person) => {
+            designed(&subject, "act_for", &format!("theater/{person}"))
+              && (designed(person, &relation, &object) || directory.holds(person, &relation, &object))
+          }
+        }
+      });
+      Json(json!({ "caller": unit, "holds": holds })).into_response()
+    }
+
     let router = Router::new()
+      .route("/callers/check", post(caller_check))
       .route("/relations/check", post(check))
       .route("/relations/checks", post(checks))
       .route("/relations", put(write).delete(remove))

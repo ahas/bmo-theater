@@ -1,5 +1,5 @@
-//! Who calls (`docs/api.md`, 「Callers」, 「Realms」): the service token or the console, and the account the call
-//! acts for. What a caller may read and change is never judged here: the account service's relations answer it
+//! Who calls (`docs/api.md`, 「Callers」, 「Realms」): the service token, the console or a unit's own key, and the
+//! account the call acts for. What a caller may read and change is never judged here: the account service's relations answer it
 //! (`crate::app`, `crate::relations`).
 
 use axum::http::{HeaderMap, header};
@@ -13,10 +13,21 @@ use crate::wire::Realm;
 /// The longest `Owner-Key` taken.
 pub const LONGEST_KEY: usize = 200;
 
+/// The credential a call came in under.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Credential {
+  /// The service token.
+  Service,
+  /// The console's credential.
+  Console,
+  /// Neither token: a unit's own key, which the account service answers for (`crate::callers`).
+  Key(String),
+}
+
 /// Who calls.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Caller {
-  /// The service token's caller, rather than the console's.
+  /// The service token's caller, rather than the console's or a unit's.
   pub service: bool,
   /// The account the call acts for.
   pub account: Option<String>,
@@ -57,24 +68,25 @@ pub fn header_text<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
   headers.get(name)?.to_str().ok().map(str::trim).filter(|value| !value.is_empty())
 }
 
-/// Whether the credential is the service's (true), the console's (false), or neither (401).
-pub fn credential(settings: &Settings, headers: &HeaderMap) -> Result<bool, ApiError> {
-  let given = bearer(headers).ok_or_else(ApiError::unauthorized)?;
+/// The call's credential; 401 where it carries none.
+pub fn credential(settings: &Settings, headers: &HeaderMap) -> Result<Credential, ApiError> {
+  let given = bearer(headers).filter(|given| !given.is_empty()).ok_or_else(ApiError::unauthorized)?;
   let server = &settings.server.token;
   let console = &settings.console.token;
-  if !server.is_empty() && given == server {
-    Ok(true)
+  Ok(if !server.is_empty() && given == server {
+    Credential::Service
   } else if !console.is_empty() && given == console {
-    Ok(false)
+    Credential::Console
   } else {
-    Err(ApiError::unauthorized())
-  }
+    Credential::Key(given.to_owned())
+  })
 }
 
-/// The caller of a route the screens use: the service, or the console with a reader's key. The console's
-/// `Owner-Role` is not read: a standing is never taken off a header the call carries.
+/// The caller of a route the screens use: the service, or the console or a unit's key with a reader's key. A
+/// unit's key was judged before its route (`crate::callers::admit`). The console's `Owner-Role` is not read: a
+/// standing is never taken off a header the call carries.
 pub fn caller(settings: &Settings, headers: &HeaderMap) -> Result<Caller, ApiError> {
-  let service = credential(settings, headers)?;
+  let service = credential(settings, headers)? == Credential::Service;
   let key = header_text(headers, "owner-key");
   if key.is_some_and(|key| key.chars().count() > LONGEST_KEY) {
     return Err(ApiError::forbidden("The Owner-Key is longer than 200 characters."));

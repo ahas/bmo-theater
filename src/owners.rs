@@ -62,7 +62,7 @@ pub async fn write_missing(app: Arc<App>) {
       let Some(standing) = standing_of(kind, row) else {
         continue;
       };
-      if marked(&app, &standing.object).await {
+      if app.marked(&standing.object).await.unwrap_or(false) {
         continue;
       }
       if relations::user(standing.holder()).is_none() {
@@ -100,14 +100,6 @@ fn standing_of(kind: &str, row: &PgRow) -> Option<Standing> {
   })
 }
 
-async fn marked(app: &App, mark: &str) -> bool {
-  sqlx::query_scalar::<_, bool>("SELECT EXISTS (SELECT 1 FROM relation_marks WHERE mark = $1)")
-    .bind(mark)
-    .fetch_one(&app.pool)
-    .await
-    .unwrap_or(false)
-}
-
 async fn write_grants(app: &App, unowned: &mut Vec<String>) {
   let rows = match sqlx::query("SELECT episode_id, account, permission FROM grants")
     .fetch_all(&app.pool)
@@ -128,7 +120,7 @@ async fn write_grants(app: &App, unowned: &mut Vec<String>) {
       continue;
     };
     let mark = grant_mark(episode, &account);
-    if marked(app, &mark).await {
+    if app.marked(&mark).await.unwrap_or(false) {
       continue;
     }
     let Some(permission) = Permission::of(&permission) else {

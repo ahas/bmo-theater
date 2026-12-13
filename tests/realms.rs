@@ -15,7 +15,8 @@ async fn every_route_is_guarded() {
     (status, answer["code"].as_str().unwrap_or("").to_owned())
   };
   assert_eq!(code(None, &[]).await, (401, "unauthorized".to_owned()));
-  assert_eq!(code(Some("wrong"), &[]).await, (401, "unauthorized".to_owned()));
+  // A bearer that is neither token is a unit's key, which the account service does not know.
+  assert_eq!(code(Some("wrong"), &[]).await, (403, "forbidden".to_owned()));
   assert_eq!(code(Some(CONSOLE), &[]).await, (403, "forbidden".to_owned()));
   let long = "k".repeat(201);
   assert_eq!(code(Some(CONSOLE), &[("Owner-Key", &long)]).await, (403, "forbidden".to_owned()));

@@ -10,20 +10,35 @@ where the committed document differs.
 ## Callers
 
 The service listens on the loopback at the address its settings name (`[server] listen`, by convention
-`127.0.0.1:13128`). Every route but the console face's own (「Console」) takes `Authorization: Bearer <token>`,
-one of two:
+`127.0.0.1:13128`). Every route but the console face's own (「Console」) takes `Authorization: Bearer <token or
+key>`, one of three:
 
 - **The service token** (`[server] token`), the tool's and any program's. It names the account it acts for
   with the `Owner-Key` header, as the console does, and reaches nothing more than that account does; a member
-  route called with no `Owner-Key` is refused 422 `no-account`. Only it files a video or a subtitle by path, and
-  only a file inside that account's own ground (「Libraries」).
+  route called with no `Owner-Key` is refused 422 `no-account`. It files a video or a subtitle by path, only a
+  file inside that account's own ground (「Libraries」).
 - **The console credential** (`[console] token`), with the `Owner-Key` the console sets on every call it
   relays, the signed-in account's key. A console call with no `Owner-Key` (or one longer than 200 characters)
   is 403 `forbidden`, but for the share reads, which take the credential alone (「Share links」). Where a face
   is served, its guard (「Console」) also asks the console's `Owner-Role` to be `member` or above, which every
   signed-in reader carries; the theater's own routes read no role, and a role is never grounds for anything.
 
-A missing or wrong token is 401 `unauthorized`; an empty token in the settings lets no caller in by it.
+- **A unit's own key**, any other bearer, which the account service answers for (`POST /callers/check`) on the
+  relations the unit declares (`relations.toml`). The route's class is judged before the route: the share reads
+  need `viewer` on `theater/link:*` and name no person; `/health` needs `viewer` on `theater/health:root`; the
+  three project-source reads need `viewer` on `theater/source:*`; every other route needs `viewer` for a `GET`
+  or `HEAD` and `editor` for anything else on `theater/screen:*`. All but the share reads and the health name the
+  account in `Owner-Key`, and the check is asked twice, both holding: the unit's own line on the object, and, for
+  the person, that the unit acts for them (`act_for` on `theater/user:<id>`) and they hold it. A path is filed
+  by a key only where both hold `editor` on `theater/filing:path`, asked the same way. A key the account service
+  does not know, one holding less, and a call naming no account id where one is needed are 403 `forbidden`; a
+  check it does not answer is 502 `access-unchecked`. The console's key, the one holding `editor` on
+  `theater/console:root`, is taken by the console face as its credential is. What the account reaches is judged
+  as for any caller. The unit's lines are declared to the account service (`PUT /relations/designed`) under its
+  own key, the data root's `env/identity/theater.token`, each time it starts, asked again while the account
+  service does not answer.
+
+A missing token is 401 `unauthorized`; an empty token in the settings lets no caller in by it.
 **A share token is never a bearer.** It is carried in the path of the share reads, which the console relays
 for a reader with no sign-in.
 
@@ -128,9 +143,9 @@ The list's `order` is one of:
   `name`, `label`, `season` and `number`. The bytes are written into the file root as they arrive; no ceiling
   is set on their size.
 - JSON `{path, name?, label?, season?, number?}`: `path` an absolute file the service can read on its own
-  host, which it copies into the file root. The service token alone files by path, for the account its
-  `Owner-Key` names, and only a file inside that account's own ground, as the agency answers it; a path beyond
-  it, or a console call, is refused 403 `forbidden`.
+  host, which it copies into the file root. The service token, or a unit's key holding `theater/filing:path`
+  (「Callers」), files by path, for the account its `Owner-Key` names, and only a file inside that account's own
+  ground, as the agency answers it; a path beyond it, or a console call, is refused 403 `forbidden`.
 
 The episode takes the file's name, its media type by its extension and its size, is read with ffprobe and
 given a poster frame. `name` defaults to the file's name without its extension. A file whose extension is
@@ -195,7 +210,8 @@ empty), `format` (`srt`, `ass`, `smi` or `vtt`), `fileName`, `cueCount`, `creato
 
 Adding one takes `multipart/form-data` (the part `file`, the subtitle under its file name, and the optional
 text parts `language`, `label` and `format`) or JSON `{path, language?, label?, format?}`, `path` a file the
-service can read on its own host inside the acting account's own ground (the service token alone; beyond it
+service can read on its own host inside the acting account's own ground (the service token, or a unit's key
+holding `theater/filing:path`; beyond it
 403 `forbidden`). `format` defaults to the file's extension. A
 format outside the four is 422 `unknown-format`; a file that converts to no cue is 422 `no-cues`. Every account
 that reads the episode adds subtitles to it, owning what it adds; deleting one is its editors' and the title's.
@@ -287,8 +303,12 @@ link; ending one is the link's editors' and the member's. Naming both members or
 `expiresAt` not in the future is 400 `bad-request`.
 
 The **share reads** open, to whoever holds a live token, what it opens and nothing else. They take either
-bearer with no `Owner-Key`, since the console relays them for a reader with no sign-in,
-and are answered the same whoever asks:
+token or a unit's key holding `theater/link:*`, with no `Owner-Key`, since the console relays them for a reader
+with no sign-in, and are answered the same whoever asks. A link opens only while its relation stands: the
+theater writes `(link:<sha256 of the token>, viewer, theater/link:<sha256>)` in the account service as the link
+is made, ending where the link ends, writes it at the first opening of a link made before it did, and removes it
+as the link is ended; a link whose relation was taken away there is 404 `not-found`, and a relation the account
+service does not take or answer is 502 `access-unchecked`.
 
 | Method | Path | Does |
 |---|---|---|
@@ -370,7 +390,7 @@ last 1000, numbered upward from its start's moment in milliseconds times 1000; a
 ## As a project's source
 
 The theater answers bmo-project's source contract (bmo-project's `docs/api.md`, 「The source contract」), so a
-project links a title. The three reads stand under `/project-source`, each taking the service token and the reader's
+project links a title. The three reads stand under `/project-source`, each taking the service token or a unit's key and the reader's
 account in `Owner-Key`, and each judged as that reader's own console call would be: the titles the account
 service names the reader a viewer of, and nothing else. A console call is refused 403. A
 title's reference is its id as text, and its one kind is `title`.

@@ -1089,7 +1089,7 @@ pub fn openapi() -> Value {
         "bearer": {
           "type": "http",
           "scheme": "bearer",
-          "description": "The service token (naming its account with Owner-Key), or the console's credential with Owner-Key; the console's reaches each operation as its x-console says. A standing beyond the realm is the account service's answer for the account named, never a header the call carries.",
+          "description": "The service token (naming its account with Owner-Key), the console's credential with Owner-Key, or a unit's own key, which the account service answers for on the unit's declared relations; the console's reaches each operation as its x-console says. A standing beyond the realm is the account service's answer for the account named, never a header the call carries.",
         },
       },
     },

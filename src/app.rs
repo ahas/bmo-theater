@@ -181,6 +181,26 @@ impl App {
     Ok(())
   }
 
+  /// Whether `mark` stands, its relations written.
+  pub async fn marked(&self, mark: &str) -> Result<bool, ApiError> {
+    Ok(
+      sqlx::query_scalar::<_, bool>("SELECT EXISTS (SELECT 1 FROM relation_marks WHERE mark = $1)")
+        .bind(mark)
+        .fetch_one(&self.pool)
+        .await?,
+    )
+  }
+
+  /// A share link's relation written where it has not been yet, ending where the link ends, and marked so: once,
+  /// so that one taken away in the account service stays away.
+  pub async fn relate(&self, link: &Tuple, ends: Option<i64>) -> Result<(), ApiError> {
+    if self.marked(&link.object).await? {
+      return Ok(());
+    }
+    self.relations.write_until(link, ends).await?;
+    self.write_marked(&link.object, &[]).await
+  }
+
   /// Whether `folder` stands inside the own ground of `account`, as the agency answers it: the account's home
   /// and the work folder of every agent it owns. An account with no trace stands on no ground.
   pub async fn within_ground(&self, account: &str, folder: &Path) -> Result<bool, ApiError> {

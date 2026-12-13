@@ -7,6 +7,7 @@ mod baseline;
 mod console;
 mod declared;
 mod grants;
+mod keys;
 mod names;
 mod openapi;
 mod orders;

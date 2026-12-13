@@ -3,10 +3,14 @@
 //! console's credential.
 
 use std::path::Path;
+use std::sync::Arc;
 
-use bmo_console_face::{BundleFolder, ConsoleFace, ConsoleFaceError};
+use async_trait::async_trait;
+use bmo_console_face::{BundleFolder, Call, Console, ConsoleCredential, ConsoleFace, ConsoleFaceError};
 use serde_json::{Value, json};
 
+use crate::callers;
+use crate::relations::{EDITOR, Relations};
 use crate::settings::Settings;
 
 /// The manifest fields the service decides, as bmo-ui's console plugin contract names them.
@@ -37,8 +41,35 @@ fn locales_of(language: &str) -> Vec<String> {
   locales
 }
 
+/// The console calling under a key of its own: the unit whose key holds `editor` on the console's standing.
+struct KeyedConsole {
+  accounts: Relations,
+  /// The service's own token, which is no unit's key and is never asked about.
+  token: String,
+}
+
+#[async_trait]
+impl Console for KeyedConsole {
+  async fn admits(&self, key: &str, _call: &Call<'_>) -> bool {
+    key != self.token
+      && self.accounts.caller_holds(key, EDITOR, callers::CONSOLE, None).await.unwrap_or(false)
+  }
+}
+
+/// The console's credential, or the key of the console the account service answers for.
+pub fn credential(settings: &Settings, accounts: Relations) -> ConsoleCredential {
+  let keyed = KeyedConsole {
+    accounts,
+    token: settings.server.token.clone(),
+  };
+  ConsoleCredential::new(&settings.console.token).with_console(Arc::new(keyed))
+}
+
 /// The face over the bundle built into `folder`, guarded by `credential`, or why it cannot be served.
-pub fn face(folder: &Path, credential: &str) -> Result<ConsoleFace, ConsoleFaceError> {
+pub fn face(
+  folder: &Path,
+  credential: impl Into<ConsoleCredential>,
+) -> Result<ConsoleFace, ConsoleFaceError> {
   let bundle = BundleFolder::new(folder, MODULE_FILE, WORDS_FILE).with_stylesheet(STYLESHEET_FILE);
   ConsoleFace::new(DECLARATION, &bundle, credential)
 }

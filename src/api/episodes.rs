@@ -15,6 +15,7 @@ use super::{Answer, Shared, body, bounds, created, id_of, no_content, one_line, 
 use crate::app::{App, remove_file, remove_folder};
 use crate::burns::{self, file_into};
 use crate::caller::{Caller, caller};
+use crate::callers::files_by_path;
 use crate::error::ApiError;
 use crate::media;
 use crate::names::{self, video_type};
@@ -97,10 +98,12 @@ pub async fn file(
       (file, file_name, filing)
     }
     Handed::Json(bytes) => {
-      // A path is filed by the service's own credential alone, and only one inside the acting account's own
-      // ground, as the agency answers it (`docs/api.md`, 「The tool」). and a console call files by bytes.
-      if !caller.service {
-        return Err(ApiError::forbidden("Only the service's credential files a video by its path."));
+      // A path is filed by the service's credential or a unit's key holding the filing alone, and only one inside the acting account's own
+      // ground, as the agency answers it (`docs/api.md`, 「The tool」), and a console call files by bytes.
+      if !files_by_path(&app, &headers, &caller).await? {
+        return Err(ApiError::forbidden(
+          "Only the service's credential, or a unit's key holding the filing, files a video by its path.",
+        ));
       }
       let given: FiledByPath = body(&bytes)?;
       let path = grounded_file(&app, caller.account()?, &given.path).await?;

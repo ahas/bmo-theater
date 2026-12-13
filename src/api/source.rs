@@ -1,6 +1,6 @@
 //! The theater as a project's source (`docs/api.md`, 「As a project's source」): the three reads bmo-project's
-//! source contract asks, each for the reader the service-token call names in `Owner-Key`, judged as that reader's
-//! own console call would be: the titles the account service names the reader a viewer of.
+//! source contract asks, each for the reader the call under the service token or a unit's key names in
+//! `Owner-Key`, judged as that reader's own console call would be: the titles the account service names the reader a viewer of.
 
 use axum::extract::rejection::QueryRejection;
 use axum::extract::{Query, State};
@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 use sqlx::{Postgres, QueryBuilder};
 
 use super::{Answer, Shared, query};
-use crate::caller::{Caller, credential, header_text};
+use crate::caller::{Caller, Credential, credential, header_text};
 use crate::error::ApiError;
 use crate::store::{self, TITLE, title_of};
 use crate::wire::Title;
@@ -21,11 +21,11 @@ const KIND: &str = "title";
 /// The most a find answers.
 const FIND_MOST: i64 = 50;
 
-/// The reader a source call names: the service token and `Owner-Key`, judged as the reader's own console call
-/// would be.
+/// The reader a source call names: the service token or a unit's key, and `Owner-Key`, judged as the reader's own
+/// console call would be.
 fn reader(app: &crate::app::App, headers: &HeaderMap) -> Answer<Caller> {
-  if !credential(&app.settings, headers)? {
-    return Err(ApiError::forbidden("A project source read takes the service token."));
+  if credential(&app.settings, headers)? == Credential::Console {
+    return Err(ApiError::forbidden("A project source read takes the service token or a unit's key."));
   }
   let key = header_text(headers, "owner-key")
     .filter(|key| key.chars().count() <= crate::caller::LONGEST_KEY)

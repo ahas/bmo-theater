@@ -8,6 +8,7 @@ use axum::http::HeaderMap;
 use axum::response::{IntoResponse, Json, Response};
 use rand::Rng;
 use rand::distr::Alphanumeric;
+use sha2::{Digest, Sha256};
 
 use super::subtitles::{subtitle_file, vtt_of};
 use super::{Answer, Shared, body, created, episodes, id_of, no_content, query, titles};
@@ -15,6 +16,7 @@ use crate::app::App;
 use crate::caller::{Caller, Standing, caller, credential};
 use crate::console;
 use crate::error::ApiError;
+use crate::relations::{Tuple, VIEWER};
 use crate::store::{self, Stored, share_of};
 use crate::wire::{
   Episode, HeadQuery, NewShare, Page, Playlist, Realm, Share, ShareDeleted, ShareHead, SharesQuery,
@@ -33,6 +35,17 @@ fn fresh_token() -> String {
 pub fn share_object(token: &str) -> String {
   let hex: String = token.bytes().map(|byte| format!("{byte:02x}")).collect();
   format!("theater/share:{hex}")
+}
+
+/// The relation a link opens by: `link:` as a viewer of the link's object, each with the SHA-256 of its token in
+/// lowercase hex.
+fn link_tuple(token: &str) -> Tuple {
+  let digest: String = Sha256::digest(token.as_bytes()).iter().map(|byte| format!("{byte:02x}")).collect();
+  Tuple {
+    subject: format!("link:{digest}"),
+    relation: VIEWER,
+    object: format!("theater/link:{digest}"),
+  }
 }
 
 /// Where the member a link opens stands, where it still stands.
@@ -59,6 +72,10 @@ async fn end(app: &App, share: &Share) -> Answer<()> {
   match standing {
     Some(standing) => app.publish("share.deleted", told, &standing),
     None => app.events.publish("share.deleted", told, None, Some(share_object(&share.token))),
+  }
+  // The row is gone, so the link opens nothing whether or not its relation could be taken off.
+  if let Err(why) = app.relations.remove(&link_tuple(&share.token)).await {
+    eprintln!("bmo-theater: the relation of a share link taken away was not removed: {}", why.error);
   }
   Ok(())
 }
@@ -101,10 +118,17 @@ async fn opened_episode(app: &App, share: &Share, episode: &str) -> Answer<Store
     .ok_or_else(|| ApiError::not_found("The link opens no such episode."))
 }
 
-/// The link a share read names, checked against the credential alone.
+/// The link a share read names, under any credential: a live link whose relation stands too; anything else is
+/// not found.
 async fn share_read(app: &App, headers: &HeaderMap, token: &str) -> Answer<Share> {
   credential(&app.settings, headers)?;
-  live(app, token).await
+  let share = live(app, token).await?;
+  let link = link_tuple(&share.token);
+  app.relate(&link, share.expires_at).await?;
+  if !app.relations.check(&link).await? {
+    return Err(ApiError::not_found("No share link stands at that token."));
+  }
+  Ok(share)
 }
 
 pub async fn list(
@@ -196,6 +220,10 @@ pub async fn create(State(app): Shared, headers: HeaderMap, bytes: Bytes) -> Ans
       .execute(&app.pool)
       .await?;
     return Err(why);
+  }
+  // A link whose relation is not written yet is written at its first opening.
+  if let Err(why) = app.relate(&link_tuple(&token), share.expires_at).await {
+    eprintln!("bmo-theater: the relation of a share link was not written: {}", why.error);
   }
   app.publish("share.created", &share, &standing);
   Ok(created(share))

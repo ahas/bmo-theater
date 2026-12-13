@@ -11,6 +11,7 @@ use super::{Answer, Shared, body, created, episodes, id_of, no_content};
 use crate::app::{App, remove_folder};
 use crate::burns::original_name;
 use crate::caller::{Caller, Standing, caller};
+use crate::callers::files_by_path;
 use crate::error::ApiError;
 use crate::names;
 use crate::relations;
@@ -65,10 +66,12 @@ pub async fn add(
       (bytes, file_name, text_field(&fields, "language"), text_field(&fields, "label"), format)
     }
     Handed::Json(given) => {
-      // A path is added by the service's own credential alone, and only one inside the acting account's own
+      // A path is added by the service's credential or a unit's key holding the filing alone, and only one inside the acting account's own
       // ground, as the agency answers it (`docs/api.md`, 「The tool」).
-      if !caller.service {
-        return Err(ApiError::forbidden("Only the service's credential adds a subtitle by its path."));
+      if !files_by_path(&app, &headers, &caller).await? {
+        return Err(ApiError::forbidden(
+          "Only the service's credential, or a unit's key holding the filing, adds a subtitle by its path.",
+        ));
       }
       let given: SubtitleByPath = body(&given)?;
       let path = grounded_file(&app, caller.account()?, &given.path).await?;

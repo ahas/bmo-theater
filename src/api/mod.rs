@@ -22,6 +22,7 @@ use axum::body::Bytes;
 use axum::extract::rejection::QueryRejection;
 use axum::extract::{DefaultBodyLimit, Query, State};
 use axum::http::{HeaderMap, StatusCode};
+use axum::middleware;
 use axum::response::sse::{Event as Sent, KeepAlive, Sse};
 use axum::response::{IntoResponse, Json, Response};
 use axum::routing::{delete, get, post, put};
@@ -30,6 +31,7 @@ use serde::de::DeserializeOwned;
 
 use crate::app::App;
 use crate::caller::{caller, credential, header_text};
+use crate::callers;
 use crate::error::ApiError;
 use crate::events::Record;
 use crate::relations::{Tuple, VIEWER};
@@ -49,11 +51,15 @@ type Shared = State<Arc<App>>;
 /// face's guard, and the face's own routes, where a face stands (`docs/api.md`, 「Console」).
 pub fn router(app: Arc<App>) -> Router {
   let face = app.face.clone();
+  // A unit's key is judged behind the face's guard, which passes on every key that is not the console's.
+  let admitted = middleware::from_fn_with_state(Arc::clone(&app), callers::admit);
+  let screens = screens().route_layer(admitted.clone());
   let screens = match &face {
-    Some(face) => face.guard_screens(screens()),
-    None => screens(),
+    Some(face) => face.guard_screens(screens),
+    None => screens,
   };
-  let mut routes = Router::new().route("/health", get(health)).merge(screens);
+  let health = Router::new().route("/health", get(health)).route_layer(admitted);
+  let mut routes = health.merge(screens);
   if let Some(face) = &face {
     routes = routes.merge(face.router());
   }
