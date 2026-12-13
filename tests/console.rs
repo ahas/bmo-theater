@@ -24,7 +24,7 @@ async fn the_served_manifest_is_read_by_the_contract_on_the_vendored_release() {
   assert_eq!(read["shareReads"].as_array().map(Vec::len), Some(7));
 
   // The face takes the console's credential, never the service's own token.
-  assert_eq!(service.ask(Method::GET, "/console-manifest", Some(TOKEN), &[], None).await.0, 403);
+  assert_eq!(service.ask(Method::GET, "/console-manifest", Some(TOKEN), &[], None).await.0, 401);
 
   // The words are the bundle's, and the module is answered with no role, since the manifest names share reads.
   let (status, answered) = service

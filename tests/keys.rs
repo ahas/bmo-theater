@@ -33,7 +33,7 @@ async fn the_consoles_key_reaches_the_screens_and_the_face_for_the_person_it_nam
   assert_eq!(asked(&service, "/titles", KEY_WEB, &[("Owner-Key", MEMBER_A)]).await.0, 403);
   assert_eq!(asked(&service, "/console-manifest", KEY_WEB, &relayed).await.0, 200);
   for key in [KEY_AGENCY, KEY_UNKNOWN, TOKEN] {
-    assert_eq!(asked(&service, "/console-manifest", key, &relayed).await.0, 403, "{key}");
+    assert_eq!(asked(&service, "/console-manifest", key, &relayed).await.0, 401, "{key}");
   }
   service.stop().await;
 }
