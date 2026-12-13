@@ -131,6 +131,13 @@ pub fn scratch() -> PathBuf {
   folder
 }
 
+/// A unit's key written under the data root `folder`, as the install's `identity` step leaves it.
+pub fn keep_key(folder: &Path, namespace: &str, key: &str) {
+  let identity = folder.join("env/identity");
+  std::fs::create_dir_all(&identity).unwrap();
+  std::fs::write(identity.join(format!("{namespace}.token")), format!("{key}\n")).unwrap();
+}
+
 /// Whether ffmpeg and ffprobe run here.
 pub fn ffmpeg_here() -> bool {
   ["ffmpeg", "ffprobe"].iter().all(|command| {

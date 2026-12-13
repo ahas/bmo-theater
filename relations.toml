@@ -1,0 +1,95 @@
+# What this unit's own design allows, declared to the account service under the unit's key every time it starts
+# (docs/api.md, 「Who calls」). Each line's object stands in this unit's own namespace. The classes of route a key
+# is judged on are `theater/screen:*` (every route of the screens and the tool), `theater/source:*` (the three
+# reads of a project's source), `theater/link:*` (the reads a share link's holder makes), `theater/filing:path`
+# (a video or a subtitle filed by a path on this machine), `theater/health:root` and the console's own standing;
+# what a person holds on one title or playlist is the account service's relations on that member.
+
+# The console acts for every signed-in person and relays the share page's reads.
+[[relation]]
+subject = "service:web"
+relation = "act_for"
+object = "theater/user:*"
+why = "The console calls the screens' routes for the signed-in person."
+
+[[relation]]
+subject = "service:web"
+relation = "editor"
+object = "theater/screen:*"
+why = "The console reads and writes the screens' routes for the person."
+
+[[relation]]
+subject = "service:web"
+relation = "editor"
+object = "theater/console:root"
+why = "The console is the unit whose screens the console face guards; no other unit holds this."
+
+[[relation]]
+subject = "service:web"
+relation = "viewer"
+object = "theater/link:*"
+why = "The console relays a share link's reads, naming no person."
+
+# The hosted tool, run by the agency's tool host, acts for the account its turn acts as.
+[[relation]]
+subject = "service:agency"
+relation = "act_for"
+object = "theater/user:*"
+why = "The tool host calls the theater tool for the account its turn acts as."
+
+[[relation]]
+subject = "service:agency"
+relation = "editor"
+object = "theater/screen:*"
+why = "The theater tool finds titles, files videos and subtitles, makes playlists and shares, and burns."
+
+[[relation]]
+subject = "service:agency"
+relation = "editor"
+object = "theater/filing:path"
+why = "The theater tool files a video or a subtitle by its path inside the account's own ground."
+
+# The project unit reads a person's titles as a source a project links.
+[[relation]]
+subject = "service:project"
+relation = "act_for"
+object = "theater/user:*"
+why = "The project unit reads the titles of the reader a project source names."
+
+[[relation]]
+subject = "service:project"
+relation = "viewer"
+object = "theater/source:*"
+why = "The project unit finds, resolves and reads a title of the reader's."
+
+# Every signed-in person uses the screens, has their titles read as a project's source and files by path.
+[[relation]]
+subject = "user:*"
+relation = "editor"
+object = "theater/screen:*"
+why = "Every signed-in person uses the screens; what they reach is judged on each title and playlist."
+
+[[relation]]
+subject = "user:*"
+relation = "viewer"
+object = "theater/source:*"
+why = "Every signed-in person links their own titles to a project."
+
+[[relation]]
+subject = "user:*"
+relation = "editor"
+object = "theater/filing:path"
+why = "Every signed-in person has the tool file from their own ground; the path is held to it at each call."
+
+# The deployment's health probe.
+[[relation]]
+subject = "service:testbed"
+relation = "viewer"
+object = "theater/health:root"
+why = "The testbed probes the unit's health."
+
+# no relation: the operator's `health`, `console-reach` and `tool-env` commands run on this machine and use the
+#   service token of the deployment's settings.
+# no relation: the calls of the account service, agency and the receiver are calls on those units' objects, which
+#   they declare and judge.
+# no relation: a share link's own tuple is written as each link is made, never designed.

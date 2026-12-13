@@ -5,6 +5,7 @@ mod support;
 
 mod baseline;
 mod console;
+mod declared;
 mod grants;
 mod names;
 mod openapi;

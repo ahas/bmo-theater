@@ -9,6 +9,7 @@ pub mod burns;
 pub mod caller;
 pub mod console;
 pub mod db;
+pub mod declared;
 pub mod env_file;
 pub mod error;
 pub mod events;
@@ -90,6 +91,7 @@ pub async fn serve_on(
   }
   tokio::spawn(scan::read_poster_sizes(std::sync::Arc::clone(&app)));
   tokio::spawn(owners::write_missing(std::sync::Arc::clone(&app)));
+  tokio::spawn(declared::keep_declared(std::sync::Arc::clone(&app), declared::PAUSE));
   let stopping = std::sync::Arc::clone(&app);
   // Both roads answer this router: the address configured, and the machine's socket beside its port.
   bmo_app_transport::serving(listener, api::router(app))
