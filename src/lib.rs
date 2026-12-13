@@ -17,6 +17,7 @@ pub mod events;
 pub mod media;
 pub mod names;
 pub mod openapi;
+pub mod outgoing;
 pub mod owners;
 pub mod progress;
 pub mod range;
@@ -79,7 +80,8 @@ pub async fn serve_on(
     eprintln!("bmo-theater: the console face is not served: no console credential is set");
     None
   } else {
-    let accounts = Relations::new(AccountService::read(&settings.data_root()?)?)?;
+    let data_root = settings.data_root()?;
+    let accounts = Relations::new(AccountService::read(&data_root)?)?.keyed(data_root);
     match console::face(&settings.console.folder, console::credential(&settings, accounts)) {
       Ok(face) => Some(face),
       Err(why) => {

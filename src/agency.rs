@@ -8,6 +8,7 @@ use serde_json::Value;
 
 use crate::env_file;
 use crate::error::ApiError;
+use crate::outgoing;
 use crate::settings;
 
 /// The env file under the data root the theater's install writes the agency's road into, and its variables.
@@ -21,6 +22,8 @@ pub struct Agency {
   address: String,
   token: String,
   client: Option<reqwest::Client>,
+  /// Where the unit's own key stands.
+  data_root: PathBuf,
 }
 
 impl Agency {
@@ -49,6 +52,7 @@ impl Agency {
       address,
       token,
       client,
+      data_root: data_root.to_path_buf(),
     })
   }
 
@@ -56,12 +60,14 @@ impl Agency {
   pub async fn ground(&self, account: &str) -> Result<Vec<PathBuf>, ApiError> {
     let client = self.client.as_ref().ok_or_else(|| unanswered("no agency is named in the settings"))?;
     let url = format!("{}/person-ground/{account}", self.address);
-    let answer = client
-      .get(&url)
-      .bearer_auth(&self.token)
-      .send()
-      .await
-      .map_err(|why| unanswered(&format!("the agency did not answer: {why}")))?;
+    let sent = |bearer: &str| client.get(&url).bearer_auth(bearer).send();
+    let unreached = |why: reqwest::Error| unanswered(&format!("the agency did not answer: {why}"));
+    let key = outgoing::key(&self.data_root);
+    let mut answer = sent(key.as_deref().unwrap_or(&self.token)).await.map_err(unreached)?;
+    if key.is_some() && outgoing::refused(answer.status()) {
+      outgoing::say_refused(&self.address);
+      answer = sent(&self.token).await.map_err(unreached)?;
+    }
     let status = answer.status();
     if !status.is_success() {
       return Err(unanswered(&format!("/person-ground answered {status}")));

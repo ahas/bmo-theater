@@ -33,7 +33,7 @@ pub struct App {
 impl App {
   pub fn new(settings: Settings, pool: PgPool, face: Option<ConsoleFace>) -> Result<Arc<Self>, String> {
     let data_root = settings.data_root()?;
-    let relations = Relations::new(AccountService::read(&data_root)?)?;
+    let relations = Relations::new(AccountService::read(&data_root)?)?.keyed(data_root.clone());
     let agency = Agency::new(&settings.agency, &data_root)?;
     Ok(Arc::new(Self {
       agency,

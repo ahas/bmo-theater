@@ -17,7 +17,7 @@ use std::path::{Component, Path, PathBuf};
 
 use serde_json::Value;
 
-use crate::{Session, data_root, env_file};
+use crate::{Session, data_root, env_file, tool_key, under_key};
 
 /// The turn variable naming the supervisor the turn is, which the receiver answers a ground for.
 const AGENT_VARIABLE: &str = "BMO_TURN_AGENT";
@@ -63,7 +63,8 @@ impl Acting {
       ))
     })?;
 
-    Self::answered(acting_account(&address, &token, &agent).await?, &agent)
+    let key = tool_key(session);
+    Self::answered(acting_account(&address, key.as_deref(), &token, &agent).await?, &agent)
   }
 
   /// The standing one receiver's answer gives: its account, or a refusal where it names none.
@@ -189,13 +190,16 @@ fn receiver(session: &Session) -> Result<Option<(String, String)>, String> {
 
 /// The receiver's answer for one supervisor: whose account it acts as and which folders are that account's own,
 /// on the road the transport gives a unit standing on this machine.
-async fn acting_account(address: &str, token: &str, agent: &str) -> Result<Value, String> {
+async fn acting_account(
+  address: &str,
+  key: Option<&str>,
+  token: &str,
+  agent: &str,
+) -> Result<Value, String> {
   let client = bmo_app_transport::client(address)
     .map_err(|why| refused(format!("the road to the receiver does not build: {why}")))?;
-  let answer = client
-    .get(format!("{address}/acting-account?supervisor={}", url_escape(agent)))
-    .bearer_auth(token)
-    .send()
+  let request = client.get(format!("{address}/acting-account?supervisor={}", url_escape(agent)));
+  let answer = under_key(request, key, token)
     .await
     .map_err(|why| refused(format!("the receiver did not answer: {why}")))?;
   let status = answer.status();

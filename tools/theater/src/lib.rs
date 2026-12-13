@@ -1,7 +1,8 @@
 //! The theater tool (`docs/api.md`, 「The tool」): what the tool host hands a call and what it answers
-//! (bmo-pocket's `docs/mcp-host.md`, 「A call」), and each entry as one or a few calls of theater routes, made with
-//! the service token the deployment writes into the data root's `env/theater.env` and, as the Owner-Key, the
-//! account the receiver answers the turn acts as (`ground`).
+//! (bmo-pocket's `docs/mcp-host.md`, 「A call」), and each entry as one or a few calls of theater routes, made under
+//! the tool host's key (the data root's `env/identity/agency.token`), else with the service token the deployment
+//! writes into `env/theater.env`, and, as the Owner-Key, the account the receiver answers the turn acts as
+//! (`ground`).
 
 use std::collections::BTreeMap;
 use std::io::{Read, Write};
@@ -35,6 +36,8 @@ pub const ENTRIES: [&str; 12] = [
 pub const DATA_ROOT_VARIABLE: &str = "BMO_DATA_DIR";
 /// The env file under the data root the service's address and token are read from.
 pub const ENV_FILE: &str = "env/theater.env";
+/// The tool host's key under the data root, one for every agency process.
+pub const IDENTITY_FILE: &str = "env/identity/agency.token";
 
 /// One session's record, as much of it as the tool reads. The record's account is not among them: whom a
 /// call acts for, and which folders are its own, is the receiver's answer for the turn the call names
@@ -106,6 +109,8 @@ impl Answer {
 pub struct Service {
   pub url: String,
   pub token: String,
+  /// The tool host's key, sent ahead of the token where the deployment made one.
+  pub key: Option<String>,
 }
 
 /// The service as one call reaches it: acting as the account the receiver answered.
@@ -144,6 +149,33 @@ pub(crate) fn env_file(path: &Path) -> Result<BTreeMap<String, String>, String> 
     .map_err(|why| format!("{} could not be read: {why}", path.display()))
 }
 
+/// The tool host's key, where the call's data root holds one.
+pub(crate) fn tool_key(session: &Session) -> Option<String> {
+  let root = data_root(session).ok()?;
+  std::fs::read_to_string(root.join(IDENTITY_FILE))
+    .ok()
+    .map(|key| key.trim().to_owned())
+    .filter(|key| !key.is_empty())
+}
+
+/// `request` sent under the tool host's key where one stands, and under `token` where none does or the key is
+/// refused.
+pub(crate) async fn under_key(
+  request: reqwest::RequestBuilder,
+  key: Option<&str>,
+  token: &str,
+) -> reqwest::Result<reqwest::Response> {
+  if let Some(key) = key
+    && let Some(keyed) = request.try_clone()
+  {
+    let response = keyed.bearer_auth(key).send().await?;
+    if !matches!(response.status().as_u16(), 401 | 403) {
+      return Ok(response);
+    }
+  }
+  request.bearer_auth(token).send().await
+}
+
 /// The service: `THEATER_ADDRESS` and `THEATER_TOKEN` of the call's environment, else of the data root's
 /// `env/theater.env`.
 pub fn service(session: &Session) -> Result<Service, String> {
@@ -159,6 +191,7 @@ pub fn service(session: &Session) -> Result<Service, String> {
     (Some(url), Some(token)) => Ok(Service {
       url: url.trim_end_matches('/').to_owned(),
       token,
+      key: tool_key(session),
     }),
     _ => Err(format!(
       "the theater's address or token is set nowhere: no THEATER_ADDRESS and THEATER_TOKEN in {ENV_FILE}"
@@ -187,13 +220,14 @@ async fn call(
     .build()
     .map_err(|why| format!("no HTTP client: {why}"))?
     .request(method, format!("{}{path}", service.url))
-    .bearer_auth(&service.token)
     .header("Owner-Key", reach.account)
     .query(query);
   if let Some(body) = body {
     request = request.json(body);
   }
-  let response = request.send().await.map_err(|why| format!("the theater could not be reached: {why}"))?;
+  let response = under_key(request, service.key.as_deref(), &service.token)
+    .await
+    .map_err(|why| format!("the theater could not be reached: {why}"))?;
   let status = response.status();
   let text = response
     .text()

@@ -16,6 +16,7 @@ mod range;
 mod realms;
 mod relations;
 mod repository;
+mod retry;
 mod road;
 mod scan;
 mod shares;

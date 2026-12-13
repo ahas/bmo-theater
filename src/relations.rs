@@ -4,13 +4,15 @@
 //! answer for `viewer`, who may change it its answer for `editor`. The theater keeps no permission rule of its
 //! own, and a check the store does not answer refuses the call rather than a rule standing in for it.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
+use bmo_chain::CALLER_KEY;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
 use crate::env_file;
 use crate::error::ApiError;
+use crate::outgoing;
 
 /// The variables naming the account service's base address and its bearer token, and the env file under the
 /// data root the web unit writes them into.
@@ -93,6 +95,8 @@ pub fn object(kind: &str, id: i64) -> String {
 pub struct Relations {
   service: AccountService,
   client: reqwest::Client,
+  /// Where the unit's own key stands, sent beside the token as `Caller-Key`.
+  keys: Option<PathBuf>,
 }
 
 impl Relations {
@@ -103,7 +107,17 @@ impl Relations {
         .map_err(|why| {
           format!("the road to the account service {} does not build: {why}", service.address)
         })?;
-    Ok(Self { service, client })
+    Ok(Self {
+      service,
+      client,
+      keys: None,
+    })
+  }
+
+  /// The account service called with the unit's key under `data_root` beside the token.
+  pub fn keyed(mut self, data_root: PathBuf) -> Self {
+    self.keys = Some(data_root);
+    self
   }
 
   /// One call to the account service, its status and its JSON body. No clock bounds it: a call the service
@@ -115,14 +129,23 @@ impl Relations {
     body: Option<Value>,
   ) -> Result<(StatusCode, Value), ApiError> {
     let url = format!("{}{path}", self.service.address);
-    let mut request = self.client.request(method, &url).bearer_auth(&self.service.token);
-    if let Some(body) = &body {
-      request = request.json(body);
+    let sent = |key: Option<&str>| {
+      let mut request = self.client.request(method.clone(), &url).bearer_auth(&self.service.token);
+      if let Some(key) = key {
+        request = request.header(CALLER_KEY, key);
+      }
+      if let Some(body) = &body {
+        request = request.json(body);
+      }
+      request.send()
+    };
+    let unreached = |why: reqwest::Error| unanswered(&format!("the account service did not answer: {why}"));
+    let key = self.keys.as_deref().and_then(outgoing::key);
+    let mut answer = sent(key.as_deref()).await.map_err(unreached)?;
+    if key.is_some() && outgoing::refused(answer.status()) {
+      outgoing::say_refused(&self.service.address);
+      answer = sent(None).await.map_err(unreached)?;
     }
-    let answer = request
-      .send()
-      .await
-      .map_err(|why| unanswered(&format!("the account service did not answer: {why}")))?;
     let status = answer.status();
     let answered = read_body(answer, path).await?;
     Ok((status, answered))

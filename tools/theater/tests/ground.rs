@@ -189,6 +189,7 @@ fn service_at(address: &str) -> Service {
   Service {
     url: address.to_owned(),
     token: "token".into(),
+    key: None,
   }
 }
 

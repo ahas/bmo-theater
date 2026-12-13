@@ -453,9 +453,11 @@ A work is one episode, the video the theater keeps; its title is the shelf it st
 where it stands or which playlists hold it, never whether it stands: deleting a work is its own entry, and
 the service's realm rule decides who may change or delete it.
 
-The tool reaches the service with the service token from `env/theater.env` under the data root
-(`THEATER_ADDRESS`, `THEATER_TOKEN`; the same names in the call's environment come first), which the deployment
-writes before the flip with `bmo-theater tool-env` from the settings.
+The tool reaches the service at the address of `env/theater.env` under the data root (`THEATER_ADDRESS`,
+`THEATER_TOKEN`; the same names in the call's environment come first), which the deployment writes before the flip
+with `bmo-theater tool-env` from the settings. It calls the service and the receiver under the tool host's key
+(`env/identity/agency.token`), and makes a call refused with 401 or 403 once more under the service token or the
+receiver's; where no key stands the token alone is sent.
 
 - **Every call acts for the account the receiver answers for the turn**, sent as its `Owner-Key`, so it
   reaches what that account reaches and nothing more (「Realms」). The receiver is asked once a call, for the
@@ -475,12 +477,17 @@ writes before the flip with `bmo-theater tool-env` from the settings.
 ## Calls the theater makes
 
 The theater calls two other units, each on the road bmo-app-transport gives a unit standing on this machine
-and with no clock bound; a call either does not answer is refused 502 `access-unchecked`:
+and with no clock bound; a call either does not answer is refused 502 `access-unchecked`. Each call goes under the
+theater's own key first (`env/identity/theater.token`): in `Caller-Key` beside the token at the account service,
+as the bearer at agency. A call refused with 401 or 403 is made once more under the token alone, which the
+journal says once for each address; where no key stands the token alone is sent. The declaration of its relations
+(「Callers」) is made under the key alone.
 
 - **The account service** (bmo-web), its address and token `WEB_ADDRESS` and `WEB_TOKEN` of the process's
   environment, else of the data root's `env/web.env`, the start stopping with the missing name where either stands
   in neither: `POST /relations/check` and `/relations/checks` to judge
-  a call, `PUT` and `DELETE /relations` to write and take back an owner or a grant, and `GET /users/{id}/unit`
+  a call, `POST /callers/check` to judge a unit's key, `PUT` and `DELETE /relations` to write and take back an
+  owner, a grant or a share link's relation, `PUT /relations/designed` to declare its own, and `GET /users/{id}/unit`
   for the company an account stands in.
 - **The agency** (`[agency] address`, `[agency] token`, else `AGENCY_ADDRESS` and `AGENCY_TOKEN` of the data
   root's `env/theater-agency.env`, which the theater's install writes): `GET /person-ground/{account}`, the folders

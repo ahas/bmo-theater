@@ -26,6 +26,8 @@ type Asked = (String, String, String, String, Value);
 #[derive(Clone, Default)]
 struct Stand {
   asked: Arc<Mutex<Vec<Asked>>>,
+  /// The `Authorization` of every request, those refused included.
+  bearers: Arc<Mutex<Vec<String>>>,
   address: String,
 }
 
@@ -69,6 +71,12 @@ async fn answer_for(
   RawQuery(query): RawQuery,
   body: Bytes,
 ) -> Response {
+  let bearer = headers.get("authorization").and_then(|value| value.to_str().ok()).unwrap_or_default();
+  stand.bearers.lock().unwrap().push(bearer.to_owned());
+  if bearer == "Bearer unknown-key" {
+    return (StatusCode::UNAUTHORIZED, Json(json!({ "code": "unauthorized", "error": "no" })))
+      .into_response();
+  }
   // The receiver's answer for the turn: whom it acts as, and its own folder.
   if rest == "acting-account" {
     return Json(json!({ "account": ACCOUNT, "folders": [FILES] })).into_response();
@@ -178,6 +186,7 @@ async fn stand() -> (Stand, Service) {
   let service = Service {
     url: address,
     token: "token".into(),
+    key: None,
   };
   (stand, service)
 }
@@ -383,4 +392,47 @@ fn a_service_env_file_that_stands_and_does_not_read_is_refused_naming_the_file()
   let refused = theater_tool::service(&session).unwrap_err();
   assert!(refused.contains("theater.env") && refused.contains("could not be read"), "{refused}");
   let _ = std::fs::remove_dir_all(root);
+}
+
+#[tokio::test]
+async fn a_call_goes_under_the_tool_hosts_key_first_and_under_the_token_where_it_is_refused() {
+  for (name, key) in [("kept", "agency-key"), ("refused", "unknown-key")] {
+    let (stand, mut service) = stand().await;
+    let root = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("tool-key-{name}"));
+    std::fs::create_dir_all(root.join("env/identity")).unwrap();
+    std::fs::write(root.join(theater_tool::IDENTITY_FILE), format!("{key}\n")).unwrap();
+    service.key = Some(key.to_owned());
+    let mut handed = stand.handed("theater_titles", json!({}));
+    handed
+      .session
+      .variables
+      .insert(DATA_ROOT_VARIABLE.to_owned(), root.to_string_lossy().into_owned());
+
+    let answer = answer(&handed, &service).await;
+
+    assert!(!answer.is_error, "{}", answer.text());
+    // The receiver is asked first, then the theater.
+    let sent: &[&str] = if name == "kept" {
+      &["agency-key", "agency-key"]
+    } else {
+      &["unknown-key", "a-token", "unknown-key", "token"]
+    };
+    let sent: Vec<String> = sent.iter().map(|bearer| format!("Bearer {bearer}")).collect();
+    assert_eq!(*stand.bearers.lock().unwrap(), sent, "{name}");
+  }
+}
+
+#[test]
+fn the_tool_hosts_key_is_read_from_the_data_root_where_one_stands() {
+  let root = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("tool-key-read");
+  let _ = std::fs::remove_dir_all(&root);
+  std::fs::create_dir_all(root.join("env/identity")).unwrap();
+  std::fs::write(root.join("env/theater.env"), "THEATER_ADDRESS=http://127.0.0.1:1\nTHEATER_TOKEN=secret\n").unwrap();
+  let session = Session {
+    variables: [(DATA_ROOT_VARIABLE.to_owned(), root.to_string_lossy().into_owned())].into(),
+  };
+
+  assert_eq!(theater_tool::service(&session).expect("the service is found").key, None);
+  std::fs::write(root.join(theater_tool::IDENTITY_FILE), "agency-key\n").unwrap();
+  assert_eq!(theater_tool::service(&session).expect("the service is found").key.as_deref(), Some("agency-key"));
 }
