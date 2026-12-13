@@ -13,11 +13,12 @@ The service listens on the loopback at the address its settings name (`[server] 
 `127.0.0.1:13128`). Every route but the console face's own (「Console」) takes `Authorization: Bearer <token or
 key>`, one of three:
 
-- **The service token** (`[server] token`), the tool's and any program's. It names the account it acts for
+- **The service token** (`[server] token`), any program's; the tool sends the tool host's key first and this
+  token where that is refused. It names the account it acts for
   with the `Owner-Key` header, as the console does, and reaches nothing more than that account does; a member
   route called with no `Owner-Key` is refused 422 `no-account`. It files a video or a subtitle by path, only a
   file inside that account's own ground (「Libraries」).
-- **The console credential** (`[console] token`), with the `Owner-Key` the console sets on every call it
+- **The console credential** (`[console] token`), or the console's own key, with the `Owner-Key` the console sets on every call it
   relays, the signed-in account's key. A console call with no `Owner-Key` (or one longer than 200 characters)
   is 403 `forbidden`, but for the share reads, which take the credential alone (「Share links」). Where a face
   is served, its guard (「Console」) also asks the console's `Owner-Role` to be `member` or above, which every
