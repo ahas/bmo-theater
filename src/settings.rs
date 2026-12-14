@@ -36,7 +36,7 @@ pub struct Settings {
 pub struct Server {
   /// Where the service answers.
   pub listen: SocketAddr,
-  /// The service token; an empty one lets no caller in.
+  /// The service token, taken beside each unit's own key; an empty one lets no caller in by it.
   pub token: String,
   /// The data root; the deployment's conventional one under the home where empty.
   pub data_root: PathBuf,
