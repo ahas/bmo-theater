@@ -14,10 +14,11 @@ use crate::caller::{Caller, Standing, caller};
 use crate::callers::files_by_path;
 use crate::error::ApiError;
 use crate::names;
+use crate::range;
 use crate::relations;
 use crate::store;
 use crate::subtitles::{convert, decode};
-use crate::wire::{Deleted, Page, Realm, Subtitle, SubtitleByPath, SubtitleFormat, now_ms};
+use crate::wire::{Deleted, Page, Subtitle, SubtitleByPath, SubtitleFormat, now_ms};
 
 pub async fn list(
   State(app): Shared,
@@ -125,12 +126,7 @@ pub async fn add(
     .await?
     .ok_or_else(|| ApiError::failed("the subtitle was not kept"))?;
   // The one who adds a subtitle owns it, beside the editors of its episode's title.
-  let own = Standing {
-    realm: Realm::Mine,
-    owner: subtitle.creator.clone(),
-    creator: subtitle.creator.clone(),
-    object: relations::object("subtitle", id),
-  };
+  let own = Standing::made_by(&subtitle.creator, relations::object("subtitle", id));
   if let Err(why) = app.own(&own).await {
     sqlx::query("DELETE FROM subtitles WHERE id = $1").bind(id).execute(&app.pool).await?;
     remove_folder(&folder).await;
@@ -176,14 +172,7 @@ pub async fn vtt_of(app: &App, subtitle: i64) -> Answer<Response> {
   let text = tokio::fs::read(app.vtt_path(subtitle))
     .await
     .map_err(|_| ApiError::not_found("The subtitle's WebVTT is not on disk."))?;
-  let mut response = text.into_response();
-  response
-    .headers_mut()
-    .insert(header::CONTENT_TYPE, HeaderValue::from_static("text/vtt; charset=utf-8"));
-  response
-    .headers_mut()
-    .insert(header::CACHE_CONTROL, HeaderValue::from_static("private, no-cache"));
-  Ok(response)
+  Ok(range::bytes("text/vtt; charset=utf-8", text))
 }
 
 /// The subtitle a path segment names, and whether it asks for its WebVTT.

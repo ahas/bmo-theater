@@ -8,6 +8,7 @@ pub mod app;
 pub mod burns;
 pub mod caller;
 pub mod callers;
+pub mod clips;
 pub mod console;
 pub mod db;
 pub mod declared;

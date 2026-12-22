@@ -42,6 +42,16 @@ pub struct Standing {
 }
 
 impl Standing {
+  /// Where a member its maker alone owns stands.
+  pub fn made_by(creator: &str, object: String) -> Self {
+    Self {
+      realm: Realm::Mine,
+      owner: creator.to_owned(),
+      creator: creator.to_owned(),
+      object,
+    }
+  }
+
   /// The account the member belongs to: its owner in `mine`, its creator in `organization`; empty where no
   /// trace of one stands.
   pub fn holder(&self) -> &str {

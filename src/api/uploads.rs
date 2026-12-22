@@ -14,10 +14,9 @@ use super::Answer;
 use crate::app::App;
 use crate::error::ApiError;
 
-/// A file in the uploads folder, removed when it goes unless it was kept.
+/// A file in the uploads folder, removed when it goes where it still stands there.
 pub struct Temporary {
   pub path: PathBuf,
-  kept: bool,
 }
 
 impl Temporary {
@@ -27,22 +26,13 @@ impl Temporary {
     let name = format!("{:032x}", rand::rng().random::<u128>());
     Ok(Self {
       path: app.uploads().join(name),
-      kept: false,
     })
-  }
-
-  /// The file let stand, moved elsewhere by its holder.
-  pub fn keep(mut self) -> PathBuf {
-    self.kept = true;
-    self.path.clone()
   }
 }
 
 impl Drop for Temporary {
   fn drop(&mut self) {
-    if !self.kept {
-      let _ = std::fs::remove_file(&self.path);
-    }
+    let _ = std::fs::remove_file(&self.path);
   }
 }
 

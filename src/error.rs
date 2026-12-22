@@ -54,6 +54,15 @@ pub const CODES: [(&str, u16, &str); 21] = [
   ),
 ];
 
+/// The status a code is answered with.
+pub fn status_of(code: &str) -> u16 {
+  CODES
+    .iter()
+    .find(|(name, ..)| *name == code)
+    .map(|(_, status, _)| *status)
+    .unwrap_or(500)
+}
+
 /// A refusal or a failure.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ApiError {
@@ -65,14 +74,8 @@ pub struct ApiError {
 impl ApiError {
   /// A refusal under one of the codes.
   pub fn of(code: &'static str, error: impl Into<String>) -> Self {
-    let status = CODES
-      .iter()
-      .find(|(name, ..)| *name == code)
-      .map(|(_, status, _)| *status)
-      .unwrap_or(500);
-
     Self {
-      status,
+      status: status_of(code),
       code,
       error: error.into(),
     }

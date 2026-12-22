@@ -8,14 +8,14 @@ use axum::extract::rejection::QueryRejection;
 use axum::extract::{Path, Query, Request, State};
 use axum::http::HeaderMap;
 use axum::response::{Json, Response};
-use sqlx::Row;
 
-use super::uploads::{Handed, copy_in, grounded_file, number_field, receive, text_field};
-use super::{Answer, Shared, body, bounds, created, id_of, no_content, one_line, paged, query, titles};
-use crate::app::{App, remove_file, remove_folder};
-use crate::burns::{self, file_into};
+use super::uploads::{Handed, Temporary, copy_in, grounded_file, number_field, receive, text_field};
+use super::{Answer, Shared, body, created, id_of, no_content, one_line, page_size, paged, query, titles};
+use crate::app::App;
+use crate::burns;
 use crate::caller::{Caller, caller};
 use crate::callers::files_by_path;
+use crate::clips::{self, NewClip};
 use crate::error::ApiError;
 use crate::media;
 use crate::names::{self, video_type};
@@ -74,16 +74,15 @@ struct Filing {
   number: Option<i32>,
 }
 
-pub async fn file(
-  State(app): Shared,
-  headers: HeaderMap,
-  Path(id): Path<String>,
+/// The file a filing hands over, standing in the uploads folder, the name it came under, and what is named
+/// beside it: an upload's bytes, or a copy of a path on the service's own host.
+async fn received(
+  app: &App,
+  headers: &HeaderMap,
+  caller: &Caller,
   request: Request,
-) -> Answer<Response> {
-  let caller = caller(&app.settings, &headers)?;
-  let (title, standing) = titles::readable(&app, &caller, &id).await?;
-  app.may_change(&caller, &standing, "title").await?;
-  let (file, file_name, filing) = match receive(&app, request).await? {
+) -> Answer<(Temporary, String, Filing)> {
+  Ok(match receive(app, request).await? {
     Handed::Upload {
       file,
       file_name,
@@ -100,13 +99,13 @@ pub async fn file(
     Handed::Json(bytes) => {
       // A path is filed by the service's credential or a unit's key holding the filing alone, and only one inside the acting account's own
       // ground, as the agency answers it (`docs/api.md`, 「The tool」), and a console call files by bytes.
-      if !files_by_path(&app, &headers, &caller).await? {
+      if !files_by_path(app, headers, caller).await? {
         return Err(ApiError::forbidden(
           "Only the service's credential, or a unit's key holding the filing, files a video by its path.",
         ));
       }
       let given: FiledByPath = body(&bytes)?;
-      let path = grounded_file(&app, caller.account()?, &given.path).await?;
+      let path = grounded_file(app, caller.account()?, &given.path).await?;
       let file_name = super::uploads::file_name_of(&given.path);
       if video_type(names::extension(&file_name)).is_none() {
         return Err(not_a_video(&file_name));
@@ -117,9 +116,21 @@ pub async fn file(
         season: given.season,
         number: given.number,
       };
-      (copy_in(&app, &path).await?, file_name, filing)
+      (copy_in(app, &path).await?, file_name, filing)
     }
-  };
+  })
+}
+
+pub async fn file(
+  State(app): Shared,
+  headers: HeaderMap,
+  Path(id): Path<String>,
+  request: Request,
+) -> Answer<Response> {
+  let caller = caller(&app.settings, &headers)?;
+  let (title, standing) = titles::readable(&app, &caller, &id).await?;
+  app.may_change(&caller, &standing, "title").await?;
+  let (file, file_name, filing) = received(&app, &headers, &caller, request).await?;
   let media_type = video_type(names::extension(&file_name)).ok_or_else(|| not_a_video(&file_name))?;
   let probe = match media::probe(&app.settings.media, &file.path).await {
     Ok(probe) => probe,
@@ -134,41 +145,18 @@ pub async fn file(
     None => names::clean(names::stem(&file_name)),
   };
   let name = if name.is_empty() { file_name.clone() } else { name };
-  let now = now_ms();
-  let row = sqlx::query(
-    "INSERT INTO episodes (title_id, kind, season, number, name, label, path, file_name, media_type, byte_count, \
-     modified_at, creator, created_at, changed_at) \
-     VALUES ($1, 'clip', $2, $3, $4, $5, '', $6, $7, 0, 0, $8, $9, $9) RETURNING id",
-  )
-  .bind(title.id)
-  .bind(filing.season)
-  .bind(filing.number)
-  .bind(&name)
-  .bind(filing.label.unwrap_or_default())
-  .bind(&file_name)
-  .bind(media_type)
-  .bind(caller.creator()?)
-  .bind(now)
-  .fetch_one(&app.pool)
-  .await?;
-  let id: i64 = row.try_get("id")?;
-  let from = file.keep();
-  let (size, modified) = match file_into(&app, id, &from, &file_name).await {
-    Ok(filed) => filed,
-    Err(why) => {
-      remove_file(&from).await;
-      sqlx::query("DELETE FROM episodes WHERE id = $1").bind(id).execute(&app.pool).await?;
-      return Err(ApiError::failed(why));
-    }
+  let new = NewClip {
+    title_id: title.id,
+    season: filing.season,
+    number: filing.number,
+    name: &name,
+    label: filing.label.as_deref().unwrap_or_default(),
+    file_name: &file_name,
+    media_type,
+    creator: &caller.creator()?,
+    burned_from: None,
   };
-  let path = app.episode_folder(id).join(&file_name);
-  sqlx::query("UPDATE episodes SET path = $2, byte_count = $3, modified_at = $4 WHERE id = $1")
-    .bind(id)
-    .bind(path.to_string_lossy().as_ref())
-    .bind(size)
-    .bind(modified)
-    .execute(&app.pool)
-    .await?;
+  let (id, path) = clips::file(&app, new, &file.path).await?;
   let poster = media::poster(&app.settings.media, &path, probe.duration_ms, &app.poster_path(id)).await;
   write_read(&app, id, &probe, poster).await?;
   let stored = store::episode(&app.pool, id, caller.account.as_deref())
@@ -189,6 +177,43 @@ pub async fn read(State(app): Shared, headers: HeaderMap, Path(id): Path<String>
   Ok(Json(watchable(&app, &caller, &id).await?.episode))
 }
 
+/// The title a change moves an episode to, where it names another one.
+///
+/// A move stands the episode under another title of its own realm, which the caller changes too; a library's
+/// episode follows the title its file was indexed under (docs/api.md, 「Episodes」).
+async fn destination_of(
+  app: &App,
+  caller: &Caller,
+  stored: &Stored,
+  title_id: Option<i64>,
+) -> Answer<Option<i64>> {
+  let episode = &stored.episode;
+  Ok(match title_id {
+    Some(title_id) if title_id != episode.title_id => {
+      if episode.kind == EpisodeKind::Episode || stored.library_id.is_some() {
+        return Err(ApiError::conflict(
+          "A library's episode stays with the title its file was indexed under.",
+        ));
+      }
+      let Some((title, standing)) = store::title(&app.pool, title_id).await? else {
+        return Err(ApiError::of("unknown-title", format!("No title {title_id} stands.")));
+      };
+      if !app.reads(caller, &standing).await? {
+        return Err(ApiError::of("unknown-title", format!("No title {title_id} stands.")));
+      }
+      if title.realm != episode.realm {
+        return Err(ApiError::of(
+          "not-in-realm",
+          format!("Episode {} is not moved to a title of another realm.", episode.id),
+        ));
+      }
+      app.may_change(caller, &standing, "title").await?;
+      Some(title.id)
+    }
+    _ => None,
+  })
+}
+
 pub async fn change(
   State(app): Shared,
   headers: HeaderMap,
@@ -199,33 +224,8 @@ pub async fn change(
   let stored = readable(&app, &caller, &id).await?;
   app.may_change(&caller, &stored.standing, "episode").await?;
   let change: EpisodeChange = body(&bytes)?;
+  let destination = destination_of(&app, &caller, &stored, change.title_id).await?;
   let episode = stored.episode;
-  // A move stands the episode under another title of its own realm, which the caller changes too; a library's
-  // episode follows the title its file was indexed under (docs/api.md, 「Episodes」).
-  let destination = match change.title_id {
-    Some(title_id) if title_id != episode.title_id => {
-      if episode.kind == EpisodeKind::Episode || stored.library_id.is_some() {
-        return Err(ApiError::conflict(
-          "A library's episode stays with the title its file was indexed under.",
-        ));
-      }
-      let Some((title, standing)) = store::title(&app.pool, title_id).await? else {
-        return Err(ApiError::of("unknown-title", format!("No title {title_id} stands.")));
-      };
-      if !app.reads(&caller, &standing).await? {
-        return Err(ApiError::of("unknown-title", format!("No title {title_id} stands.")));
-      }
-      if title.realm != episode.realm {
-        return Err(ApiError::of(
-          "not-in-realm",
-          format!("Episode {} is not moved to a title of another realm.", episode.id),
-        ));
-      }
-      app.may_change(&caller, &standing, "title").await?;
-      Some(title.id)
-    }
-    _ => None,
-  };
   let name = match &change.name {
     Some(name) => one_line(name, "name")?,
     None => episode.name,
@@ -282,11 +282,8 @@ pub async fn delete(State(app): Shared, headers: HeaderMap, Path(id): Path<Strin
     .bind(stored.episode.id)
     .execute(&app.pool)
     .await?;
-  remove_folder(&app.episode_folder(stored.episode.id)).await;
-  remove_file(&app.poster_path(stored.episode.id)).await;
-  for subtitle in subtitles {
-    remove_folder(&app.subtitle_folder(subtitle.id)).await;
-  }
+  let subtitles = subtitles.into_iter().map(|subtitle| subtitle.id);
+  app.remove_derived(stored.episode.id, true, subtitles).await;
   app.publish(
     "episode.deleted",
     Deleted {
@@ -416,7 +413,7 @@ pub async fn burns(
   let given = query(given)?;
   let caller = caller(&app.settings, &headers)?;
   let stored = readable(&app, &caller, &id).await?;
-  let (_, limit) = bounds(None, given.limit)?;
+  let limit = page_size(given.limit)?;
   let rows = sqlx::query("SELECT * FROM burns WHERE episode_id = $1 AND id < $2 ORDER BY id DESC LIMIT $3")
     .bind(stored.episode.id)
     .bind(given.after.unwrap_or(i64::MAX))

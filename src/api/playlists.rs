@@ -7,13 +7,13 @@ use axum::http::HeaderMap;
 use axum::response::{Json, Response};
 use sqlx::{Postgres, QueryBuilder, Row};
 
-use super::{Answer, Shared, body, bounds, created, id_of, no_content, one_line, paged, query};
+use super::{Answer, Shared, body, created, id_of, no_content, one_line, page_size, query, visible_page};
 use crate::app::App;
 use crate::caller::{Caller, Standing, caller};
 use crate::error::ApiError;
 use crate::progress::progress as progress_of;
 use crate::relations;
-use crate::store::{self, playlist_from, write_items};
+use crate::store::{self, Stored, playlist_from, write_items};
 use crate::wire::{
   Deleted, NewPlaylist, Page, Playlist, PlaylistChange, PlaylistItems, Progress, Realm, RealmQuery, now_ms,
 };
@@ -25,32 +25,28 @@ pub async fn list(
 ) -> Answer<Json<Page<Playlist>>> {
   let given = query(given)?;
   let caller = caller(&app.settings, &headers)?;
-  let (after, limit) = bounds(given.after, given.limit)?;
-  // Bounded by the query, then checked against the account service's relations, reading on until the page is
-  // whole or the rows end.
-  let mut items = Vec::new();
-  let mut cursor = after;
-  loop {
-    let mut select = QueryBuilder::<Postgres>::new("SELECT p.* FROM playlists p WHERE ");
-    caller.push_listed(&mut select, "p", given.realm)?;
-    select
-      .push(" AND p.id > ")
-      .push_bind(cursor)
-      .push(" ORDER BY p.id LIMIT ")
-      .push_bind(limit + 1);
-    let rows = select.build().fetch_all(&app.pool).await?;
-    let mut read = Vec::new();
-    for row in &rows {
-      read.push(playlist_from(&app.pool, row).await?);
+  let limit = page_size(given.limit)?;
+  let read = |after: Option<i64>| {
+    let (app, caller, realm) = (&app, &caller, given.realm);
+    async move {
+      let mut select = QueryBuilder::<Postgres>::new("SELECT p.* FROM playlists p WHERE ");
+      caller.push_listed(&mut select, "p", realm)?;
+      select
+        .push(" AND p.id > ")
+        .push_bind(after.unwrap_or(i64::MIN))
+        .push(" ORDER BY p.id LIMIT ")
+        .push_bind(limit + 1);
+      let rows = select.build().fetch_all(&app.pool).await?;
+      let mut read = Vec::new();
+      for row in &rows {
+        read.push(playlist_from(&app.pool, row).await?);
+      }
+      Ok(read)
     }
-    let ended = read.len() as i64 <= limit;
-    cursor = read.last().map_or(cursor, |(playlist, _)| playlist.id);
-    items.extend(app.visible(&caller, read).await?);
-    if ended || items.len() as i64 > limit {
-      break;
-    }
-  }
-  Ok(Json(paged(items, limit)))
+  };
+  Ok(Json(
+    visible_page(&app, &caller, given.after, limit, read, |playlist: &Playlist| playlist.id).await?,
+  ))
 }
 
 /// The episodes named checked for a playlist standing so: each one the caller reads, as the account service
@@ -222,9 +218,6 @@ pub async fn progress(
   let account = caller.account()?.to_owned();
   let (playlist, _) = readable(&app, &caller, &id).await?;
   let episodes = store::episodes_named(&app.pool, &playlist.episode_ids, Some(&account)).await?;
-  let items: Vec<_> = episodes
-    .into_iter()
-    .map(|stored| (stored.episode.id, stored.episode.duration_ms, stored.episode.position))
-    .collect();
+  let items: Vec<_> = episodes.iter().map(Stored::item).collect();
   Ok(Json(progress_of(&items)))
 }

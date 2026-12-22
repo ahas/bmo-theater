@@ -8,7 +8,7 @@ use schemars::generate::{SchemaGenerator, SchemaSettings};
 use schemars::{JsonSchema, Schema};
 use serde_json::{Map, Value, json};
 
-use crate::error::CODES;
+use crate::error::{CODES, status_of};
 use crate::events::KINDS;
 use crate::wire::{
   Burn, Deleted, Episode, EpisodeChange, EventsQuery, FiledByPath, Grant, GrantChange, HeadQuery, Health,
@@ -164,12 +164,7 @@ impl Route {
     codes.dedup();
     let mut statuses: BTreeMap<u16, Vec<&str>> = BTreeMap::new();
     for code in &codes {
-      let status = CODES
-        .iter()
-        .find(|(name, ..)| name == code)
-        .map(|(_, status, _)| *status)
-        .unwrap_or(500);
-      statuses.entry(status).or_default().push(code);
+      statuses.entry(status_of(code)).or_default().push(code);
     }
     let mut responses = Map::new();
     for (status, content) in self.answers {
@@ -209,10 +204,6 @@ impl Route {
 }
 
 fn content<T: JsonSchema>(g: &mut SchemaGenerator) -> Option<Value> {
-  Some(json!({ "application/json": { "schema": g.subschema_for::<T>() } }))
-}
-
-fn json_body<T: JsonSchema>(g: &mut SchemaGenerator) -> Option<Value> {
   Some(json!({ "application/json": { "schema": g.subschema_for::<T>() } }))
 }
 
@@ -367,7 +358,7 @@ fn routes(g: &mut SchemaGenerator) -> Vec<Route> {
       query::<RealmQuery>(g),
       None,
       vec![(200, content::<Page<Library>>(g))],
-      vec!["bad-request", "no-account"],
+      vec!["bad-request"],
     ),
     route(
       "post",
@@ -377,9 +368,9 @@ fn routes(g: &mut SchemaGenerator) -> Vec<Route> {
       "Register a folder of the caller's own ground, as the agency answers it, as a library; its first scan \
        starts.",
       vec![],
-      json_body::<NewLibrary>(g),
+      content::<NewLibrary>(g),
       vec![(201, content::<Library>(g))],
-      vec!["bad-request", "conflict", "no-account", "not-a-folder", "access-unchecked"],
+      vec!["bad-request", "conflict", "not-a-folder"],
     ),
     route(
       "get",
@@ -399,9 +390,9 @@ fn routes(g: &mut SchemaGenerator) -> Vec<Route> {
       "libraries",
       "Rename a library. Its editors', by the account service's answer.",
       vec![library()],
-      json_body::<LibraryChange>(g),
+      content::<LibraryChange>(g),
       vec![(200, content::<Library>(g))],
-      vec!["bad-request", "not-found", "access-unchecked"],
+      vec!["bad-request", "not-found"],
     ),
     route(
       "delete",
@@ -413,7 +404,7 @@ fn routes(g: &mut SchemaGenerator) -> Vec<Route> {
       vec![library()],
       None,
       vec![(204, None)],
-      vec!["not-found", "access-unchecked"],
+      vec!["not-found"],
     ),
     route(
       "post",
@@ -424,7 +415,7 @@ fn routes(g: &mut SchemaGenerator) -> Vec<Route> {
       vec![library()],
       None,
       vec![(201, content::<Scan>(g)), (200, content::<Scan>(g))],
-      vec!["not-found", "access-unchecked"],
+      vec!["not-found"],
     ),
     route(
       "get",
@@ -446,7 +437,7 @@ fn routes(g: &mut SchemaGenerator) -> Vec<Route> {
       query::<TitlesQuery>(g),
       None,
       vec![(200, content::<Page<Title>>(g))],
-      vec!["bad-request", "no-account"],
+      vec!["bad-request"],
     ),
     route(
       "post",
@@ -455,9 +446,9 @@ fn routes(g: &mut SchemaGenerator) -> Vec<Route> {
       "titles",
       "Make a title.",
       vec![],
-      json_body::<NewTitle>(g),
+      content::<NewTitle>(g),
       vec![(201, content::<Title>(g))],
-      vec!["bad-request", "no-account"],
+      vec!["bad-request"],
     ),
     route(
       "get",
@@ -477,7 +468,7 @@ fn routes(g: &mut SchemaGenerator) -> Vec<Route> {
       "titles",
       "Change the fields named of a title.",
       vec![title()],
-      json_body::<TitleChange>(g),
+      content::<TitleChange>(g),
       vec![(200, content::<Title>(g))],
       vec!["bad-request", "not-found"],
     ),
@@ -534,7 +525,7 @@ fn routes(g: &mut SchemaGenerator) -> Vec<Route> {
       vec![title()],
       None,
       vec![(200, content::<Progress>(g))],
-      vec!["not-found", "no-account"],
+      vec!["not-found"],
     ),
     route(
       "get",
@@ -554,7 +545,7 @@ fn routes(g: &mut SchemaGenerator) -> Vec<Route> {
       "episodes",
       "Change the fields named of an episode.",
       vec![episode()],
-      json_body::<EpisodeChange>(g),
+      content::<EpisodeChange>(g),
       vec![(200, content::<Episode>(g))],
       vec!["bad-request", "not-found"],
     ),
@@ -600,7 +591,7 @@ fn routes(g: &mut SchemaGenerator) -> Vec<Route> {
       vec![episode()],
       None,
       vec![(200, content::<Position>(g))],
-      vec!["not-found", "no-account"],
+      vec!["not-found"],
     ),
     route(
       "put",
@@ -609,9 +600,9 @@ fn routes(g: &mut SchemaGenerator) -> Vec<Route> {
       "positions",
       "Set the caller's position in an episode.",
       vec![episode()],
-      json_body::<PositionSet>(g),
+      content::<PositionSet>(g),
       vec![(200, content::<Position>(g))],
-      vec!["bad-request", "not-found", "no-account"],
+      vec!["bad-request", "not-found"],
     ),
     route(
       "get",
@@ -622,7 +613,7 @@ fn routes(g: &mut SchemaGenerator) -> Vec<Route> {
       query::<RealmQuery>(g),
       None,
       vec![(200, content::<Page<Episode>>(g))],
-      vec!["bad-request", "no-account"],
+      vec!["bad-request"],
     ),
     route(
       "delete",
@@ -633,7 +624,7 @@ fn routes(g: &mut SchemaGenerator) -> Vec<Route> {
       vec![episode()],
       None,
       vec![(204, None)],
-      vec!["not-found", "no-account"],
+      vec!["not-found"],
     ),
     route(
       "get",
@@ -644,7 +635,7 @@ fn routes(g: &mut SchemaGenerator) -> Vec<Route> {
       query::<RealmQuery>(g),
       None,
       vec![(200, content::<Page<Episode>>(g))],
-      vec!["bad-request", "no-account"],
+      vec!["bad-request"],
     ),
     route(
       "get",
@@ -677,7 +668,7 @@ fn routes(g: &mut SchemaGenerator) -> Vec<Route> {
       vec![episode()],
       None,
       vec![(200, content::<Page<Grant>>(g))],
-      vec!["forbidden", "not-found"],
+      vec!["not-found"],
     ),
     route(
       "post",
@@ -686,9 +677,9 @@ fn routes(g: &mut SchemaGenerator) -> Vec<Route> {
       "grants",
       "Grant an episode to one or more accounts; answers every grant of it.",
       vec![episode()],
-      json_body::<NewGrants>(g),
+      content::<NewGrants>(g),
       vec![(200, content::<Page<Grant>>(g))],
-      vec!["bad-request", "forbidden", "not-found"],
+      vec!["bad-request", "not-found"],
     ),
     route(
       "put",
@@ -697,9 +688,9 @@ fn routes(g: &mut SchemaGenerator) -> Vec<Route> {
       "grants",
       "Set a grant's permission.",
       vec![episode(), user()],
-      json_body::<GrantChange>(g),
+      content::<GrantChange>(g),
       vec![(200, content::<Grant>(g))],
-      vec!["bad-request", "forbidden", "not-found"],
+      vec!["bad-request", "not-found"],
     ),
     route(
       "delete",
@@ -710,7 +701,7 @@ fn routes(g: &mut SchemaGenerator) -> Vec<Route> {
       vec![episode(), user()],
       None,
       vec![(204, None)],
-      vec!["forbidden", "not-found"],
+      vec!["not-found"],
     ),
     route(
       "post",
@@ -719,7 +710,7 @@ fn routes(g: &mut SchemaGenerator) -> Vec<Route> {
       "burns",
       "Burn a subtitle into an episode, in the background.",
       vec![episode()],
-      json_body::<NewBurn>(g),
+      content::<NewBurn>(g),
       vec![(201, content::<Burn>(g))],
       vec!["bad-request", "not-found", "unknown-subtitle"],
     ),
@@ -798,7 +789,7 @@ fn routes(g: &mut SchemaGenerator) -> Vec<Route> {
       query::<RealmQuery>(g),
       None,
       vec![(200, content::<Page<Playlist>>(g))],
-      vec!["bad-request", "no-account"],
+      vec!["bad-request"],
     ),
     route(
       "post",
@@ -807,9 +798,9 @@ fn routes(g: &mut SchemaGenerator) -> Vec<Route> {
       "playlists",
       "Make a playlist.",
       vec![],
-      json_body::<NewPlaylist>(g),
+      content::<NewPlaylist>(g),
       vec![(201, content::<Playlist>(g))],
-      vec!["bad-request", "no-account", "unknown-episode", "not-in-realm"],
+      vec!["bad-request", "unknown-episode", "not-in-realm"],
     ),
     route(
       "get",
@@ -829,7 +820,7 @@ fn routes(g: &mut SchemaGenerator) -> Vec<Route> {
       "playlists",
       "Rename a playlist, or write its whole order.",
       vec![playlist()],
-      json_body::<PlaylistChange>(g),
+      content::<PlaylistChange>(g),
       vec![(200, content::<Playlist>(g))],
       vec!["bad-request", "not-found", "unknown-episode", "not-in-realm"],
     ),
@@ -851,7 +842,7 @@ fn routes(g: &mut SchemaGenerator) -> Vec<Route> {
       "playlists",
       "Add episodes to a playlist, at a place or at the end.",
       vec![playlist()],
-      json_body::<PlaylistItems>(g),
+      content::<PlaylistItems>(g),
       vec![(201, content::<Playlist>(g))],
       vec!["bad-request", "not-found", "unknown-episode", "not-in-realm"],
     ),
@@ -864,7 +855,7 @@ fn routes(g: &mut SchemaGenerator) -> Vec<Route> {
       vec![playlist()],
       None,
       vec![(200, content::<Progress>(g))],
-      vec!["not-found", "no-account"],
+      vec!["not-found"],
     ),
     route(
       "get",
@@ -884,7 +875,7 @@ fn routes(g: &mut SchemaGenerator) -> Vec<Route> {
       "shares",
       "Make a link to an episode or a playlist, or answer the live one.",
       vec![],
-      json_body::<NewShare>(g),
+      content::<NewShare>(g),
       vec![(201, content::<Share>(g)), (200, content::<Share>(g))],
       vec!["bad-request", "not-found"],
     ),

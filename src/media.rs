@@ -61,10 +61,11 @@ pub fn read_probe(json: &Value) -> Probe {
   }
 }
 
-/// What a file holds, as ffprobe reads it.
-pub async fn probe(media: &Media, file: &Path) -> Result<Probe, String> {
+/// ffprobe's JSON answer about a file, holding what `show` asks of it.
+async fn ffprobe(media: &Media, show: &[&str], file: &Path) -> Result<Value, String> {
   let output = Command::new(&media.ffprobe)
-    .args(["-v", "error", "-print_format", "json", "-show_format", "-show_streams"])
+    .args(["-v", "error", "-print_format", "json"])
+    .args(show)
     .arg(file)
     .kill_on_drop(true)
     .output()
@@ -73,9 +74,12 @@ pub async fn probe(media: &Media, file: &Path) -> Result<Probe, String> {
   if !output.status.success() {
     return Err(format!("ffprobe refused {}: {}", file.display(), said(&output)));
   }
-  let json: Value = serde_json::from_slice(&output.stdout)
-    .map_err(|why| format!("ffprobe's answer does not read: {why}"))?;
-  Ok(read_probe(&json))
+  serde_json::from_slice(&output.stdout).map_err(|why| format!("ffprobe's answer does not read: {why}"))
+}
+
+/// What a file holds, as ffprobe reads it.
+pub async fn probe(media: &Media, file: &Path) -> Result<Probe, String> {
+  Ok(read_probe(&ffprobe(media, &["-show_format", "-show_streams"], file).await?))
 }
 
 /// A poster frame taken a tenth of the way in and written as JPEG to `poster`, with its size read, where it was
@@ -129,18 +133,7 @@ async fn take_poster(media: &Media, file: &Path, duration_ms: Option<i64>, poste
 
 /// A poster's pixel width and height, as ffprobe reads its first stream.
 pub async fn poster_size(media: &Media, poster: &Path) -> Result<(i32, i32), String> {
-  let output = Command::new(&media.ffprobe)
-    .args(["-v", "error", "-print_format", "json", "-show_streams"])
-    .arg(poster)
-    .kill_on_drop(true)
-    .output()
-    .await
-    .map_err(|why| format!("{} could not be run: {why}", media.ffprobe))?;
-  if !output.status.success() {
-    return Err(format!("ffprobe refused {}: {}", poster.display(), said(&output)));
-  }
-  let json: Value = serde_json::from_slice(&output.stdout)
-    .map_err(|why| format!("ffprobe's answer does not read: {why}"))?;
+  let json = ffprobe(media, &["-show_streams"], poster).await?;
   let first = &json["streams"][0];
   match (first["width"].as_i64(), first["height"].as_i64()) {
     (Some(width), Some(height)) => Ok((width as i32, height as i32)),

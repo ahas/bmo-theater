@@ -247,6 +247,18 @@ impl App {
     self.root().join("burns").join(burn.to_string())
   }
 
+  /// What was derived for an episode removed: its poster, the folders of its subtitles, and its own folder
+  /// where its video was filed there.
+  pub async fn remove_derived(&self, episode: i64, filed: bool, subtitles: impl IntoIterator<Item = i64>) {
+    if filed {
+      remove_folder(&self.episode_folder(episode)).await;
+    }
+    remove_file(&self.poster_path(episode)).await;
+    for subtitle in subtitles {
+      remove_folder(&self.subtitle_folder(subtitle)).await;
+    }
+  }
+
   /// The folder uploads arrive in.
   pub fn uploads(&self) -> PathBuf {
     self.root().join("uploads")
@@ -273,6 +285,16 @@ impl App {
   pub fn publish_for(&self, kind: &str, data: impl Serialize, account: &str) {
     self.events.publish(kind, data, Some(account.to_owned()), None);
   }
+}
+
+/// When a file was last written, in epoch milliseconds; 0 where that is not told.
+pub fn modified_ms(metadata: &std::fs::Metadata) -> i64 {
+  metadata
+    .modified()
+    .ok()
+    .and_then(|at| at.duration_since(std::time::UNIX_EPOCH).ok())
+    .map(|at| at.as_millis() as i64)
+    .unwrap_or_default()
 }
 
 /// A file removed, where it stands; a failure noted and passed over, since what it held is let go of.

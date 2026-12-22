@@ -10,7 +10,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::{Postgres, QueryBuilder};
 
-use super::{Answer, Shared, query};
+use super::{Answer, Shared, name_pattern, query};
 use crate::caller::{Caller, Credential, credential, header_text};
 use crate::error::ApiError;
 use crate::store::{self, TITLE, title_of};
@@ -69,9 +69,8 @@ pub async fn find(
   loop {
     let mut select = QueryBuilder::<Postgres>::new(format!("{TITLE} AND "));
     caller.push_listed(&mut select, "t", None)?;
-    if let Some(part) = given.q.as_deref().map(str::trim).filter(|part| !part.is_empty()) {
-      let escaped = part.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_");
-      select.push(" AND t.name ILIKE ").push_bind(format!("%{escaped}%"));
+    if let Some(pattern) = name_pattern(given.q.as_deref()) {
+      select.push(" AND t.name ILIKE ").push_bind(pattern);
     }
     select.push(" AND t.id < ").push_bind(before);
     select.push(" ORDER BY t.id DESC LIMIT ").push_bind(limit);

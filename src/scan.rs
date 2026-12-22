@@ -4,11 +4,10 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::UNIX_EPOCH;
 
 use sqlx::Row;
 
-use crate::app::App;
+use crate::app::{App, modified_ms};
 use crate::caller::Standing;
 use crate::error::ApiError;
 use crate::media;
@@ -70,16 +69,10 @@ pub fn walk(folder: &Path) -> std::io::Result<Vec<Found>> {
       if !metadata.is_file() {
         continue;
       }
-      let modified_ms = metadata
-        .modified()
-        .ok()
-        .and_then(|at| at.duration_since(UNIX_EPOCH).ok())
-        .map(|at| at.as_millis() as i64)
-        .unwrap_or_default();
       found.push(Found {
         relative: inner,
         size: metadata.len() as i64,
-        modified_ms,
+        modified_ms: modified_ms(&metadata),
       });
     }
   }
@@ -350,6 +343,179 @@ async fn publish_episode(app: &App, kind: &str, episode: i64) {
   }
 }
 
+/// The library a scan reads, as its row stands.
+struct Shelf {
+  id: i64,
+  folder: PathBuf,
+  realm: String,
+  owner: String,
+  creator: String,
+}
+
+/// An episode the library has indexed, as its row stands.
+struct Indexed {
+  id: i64,
+  byte_count: i64,
+  modified_at: i64,
+  available: bool,
+}
+
+/// The episodes a library has indexed, each by its file's path under the folder.
+async fn indexed_episodes(app: &App, library: i64) -> Result<HashMap<String, Indexed>, sqlx::Error> {
+  let rows = sqlx::query(
+    "SELECT id, library_key, byte_count, modified_at, available FROM episodes WHERE library_id = $1",
+  )
+  .bind(library)
+  .fetch_all(&app.pool)
+  .await?;
+  let mut indexed = HashMap::new();
+  for row in &rows {
+    if let Some(key) = row.try_get::<Option<String>, _>("library_key")? {
+      indexed.insert(
+        key,
+        Indexed {
+          id: row.try_get("id")?,
+          byte_count: row.try_get("byte_count")?,
+          modified_at: row.try_get("modified_at")?,
+          available: row.try_get("available")?,
+        },
+      );
+    }
+  }
+  Ok(indexed)
+}
+
+/// The planned title's row, made where none stands: its id, or none where it was retired.
+async fn place_title(app: &App, shelf: &Shelf, title: &PlannedTitle) -> Result<Option<i64>, sqlx::Error> {
+  let now = now_ms();
+  let made = sqlx::query(
+    "INSERT INTO titles (realm, owner, creator, name, kind, library_id, library_key, created_at, changed_at) \
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8) ON CONFLICT (library_id, library_key) DO NOTHING RETURNING id",
+  )
+  .bind(&shelf.realm)
+  .bind(&shelf.owner)
+  .bind(&shelf.creator)
+  .bind(&title.name)
+  .bind(title.kind.word())
+  .bind(shelf.id)
+  .bind(&title.key)
+  .bind(now)
+  .fetch_optional(&app.pool)
+  .await?;
+  let Some(row) = made else {
+    let row = sqlx::query("SELECT id, retired FROM titles WHERE library_id = $1 AND library_key = $2")
+      .bind(shelf.id)
+      .bind(&title.key)
+      .fetch_one(&app.pool)
+      .await?;
+    let retired: bool = row.try_get("retired")?;
+    return Ok((!retired).then_some(row.try_get("id")?));
+  };
+  let id: i64 = row.try_get("id")?;
+  if let Ok(Some((made, standing))) = store::title(&app.pool, id).await {
+    // A title a scan makes is owned as its library is; where the account service does not take it now, the
+    // next start's pass writes it.
+    if let Err(why) = app.own(&standing).await {
+      eprintln!("bmo-theater: the relations of title {id} were not written: {}", why.error);
+    }
+    app.publish("title.created", &made, &standing);
+  }
+  Ok(Some(id))
+}
+
+/// One planned episode brought to its file, `indexed` its row where it has one: counted and told where a row was
+/// changed or added, which is answered.
+async fn place_episode(
+  app: &App,
+  shelf: &Shelf,
+  title_id: i64,
+  planned: &PlannedEpisode,
+  file: &Found,
+  indexed: Option<&Indexed>,
+  counts: &mut Counts,
+) -> Result<bool, sqlx::Error> {
+  let path = shelf.folder.join(&planned.relative);
+  if let Some(indexed) = indexed {
+    let reread = indexed.byte_count != file.size || indexed.modified_at != file.modified_ms;
+    if !reread && indexed.available {
+      return Ok(false);
+    }
+    sqlx::query(
+      "UPDATE episodes SET available = TRUE, byte_count = $2, modified_at = $3, path = $4, changed_at = $5 \
+       WHERE id = $1",
+    )
+    .bind(indexed.id)
+    .bind(file.size)
+    .bind(file.modified_ms)
+    .bind(path.to_string_lossy().as_ref())
+    .bind(now_ms())
+    .execute(&app.pool)
+    .await?;
+    if reread {
+      let (probe, poster) = read_file(app, indexed.id, &path).await;
+      write_read(app, indexed.id, &probe, poster).await?;
+    }
+    counts.changed += 1;
+    publish_episode(app, "episode.changed", indexed.id).await;
+    return Ok(true);
+  }
+  let file_name = planned.relative.rsplit('/').next().unwrap_or(&planned.relative).to_owned();
+  let media_type = video_type(names::extension(&file_name)).unwrap_or("application/octet-stream");
+  let now = now_ms();
+  let made = sqlx::query(
+    "INSERT INTO episodes (title_id, kind, season, number, name, path, library_id, library_key, file_name, \
+     media_type, byte_count, modified_at, creator, created_at, changed_at) \
+     VALUES ($1, 'episode', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $13) \
+     ON CONFLICT (library_id, library_key) DO NOTHING RETURNING id",
+  )
+  .bind(title_id)
+  .bind(planned.season)
+  .bind(planned.number)
+  .bind(&planned.name)
+  .bind(path.to_string_lossy().as_ref())
+  .bind(shelf.id)
+  .bind(&planned.relative)
+  .bind(&file_name)
+  .bind(media_type)
+  .bind(file.size)
+  .bind(file.modified_ms)
+  .bind(&shelf.creator)
+  .bind(now)
+  .fetch_optional(&app.pool)
+  .await?;
+  let Some(made) = made else {
+    return Ok(false);
+  };
+  let id: i64 = made.try_get("id")?;
+  let (probe, poster) = read_file(app, id, &path).await;
+  write_read(app, id, &probe, poster).await?;
+  counts.added += 1;
+  publish_episode(app, "episode.created", id).await;
+  Ok(true)
+}
+
+/// Every indexed episode whose file the walk no longer found marked unavailable.
+async fn mark_missing(
+  app: &App,
+  found: &[Found],
+  indexed: &HashMap<String, Indexed>,
+  counts: &mut Counts,
+) -> Result<(), sqlx::Error> {
+  let present: HashSet<&str> = found.iter().map(|file| file.relative.as_str()).collect();
+  for (key, episode) in indexed {
+    if episode.available && !present.contains(key.as_str()) {
+      sqlx::query("UPDATE episodes SET available = FALSE, changed_at = $2 WHERE id = $1")
+        .bind(episode.id)
+        .bind(now_ms())
+        .execute(&app.pool)
+        .await?;
+      counts.missing += 1;
+      publish_episode(app, "episode.changed", episode.id).await;
+    }
+  }
+  Ok(())
+}
+
 /// One scan run to its end.
 async fn run(app: &Arc<App>, library: i64, scan: i64) -> Result<(), String> {
   let fault = |why: sqlx::Error| format!("the database failed: {why}");
@@ -359,17 +525,20 @@ async fn run(app: &Arc<App>, library: i64, scan: i64) -> Result<(), String> {
     .await
     .map_err(fault)?
     .ok_or("the library is gone")?;
-  let folder = PathBuf::from(row.try_get::<String, _>("path").map_err(fault)?);
+  let shelf = Shelf {
+    id: library,
+    folder: PathBuf::from(row.try_get::<String, _>("path").map_err(fault)?),
+    realm: row.try_get("realm").map_err(fault)?,
+    owner: row.try_get("owner").map_err(fault)?,
+    creator: row.try_get("creator").map_err(fault)?,
+  };
   let library_name: String = row.try_get("name").map_err(fault)?;
-  let realm: String = row.try_get("realm").map_err(fault)?;
-  let owner: String = row.try_get("owner").map_err(fault)?;
-  let creator: String = row.try_get("creator").map_err(fault)?;
 
-  let walked = folder.clone();
+  let walked = shelf.folder.clone();
   let found = tokio::task::spawn_blocking(move || walk(&walked))
     .await
     .map_err(|why| format!("the walk failed: {why}"))?
-    .map_err(|why| format!("{} could not be read: {why}", folder.display()))?;
+    .map_err(|why| format!("{} could not be read: {why}", shelf.folder.display()))?;
   let by_path: HashMap<&str, &Found> = found.iter().map(|file| (file.relative.as_str(), file)).collect();
   let relatives: Vec<String> = found.iter().map(|file| file.relative.clone()).collect();
   let planned = plan(&relatives, &library_name);
@@ -377,153 +546,27 @@ async fn run(app: &Arc<App>, library: i64, scan: i64) -> Result<(), String> {
     found: found.len() as i64,
     ..Counts::default()
   };
-
-  let standing_rows = sqlx::query(
-    "SELECT id, library_key, byte_count, modified_at, available FROM episodes WHERE library_id = $1",
-  )
-  .bind(library)
-  .fetch_all(&app.pool)
-  .await
-  .map_err(fault)?;
-  let mut standing_episodes: HashMap<String, (i64, i64, i64, bool)> = HashMap::new();
-  for row in &standing_rows {
-    let key: Option<String> = row.try_get("library_key").map_err(fault)?;
-    if let Some(key) = key {
-      standing_episodes.insert(
-        key,
-        (
-          row.try_get("id").map_err(fault)?,
-          row.try_get("byte_count").map_err(fault)?,
-          row.try_get("modified_at").map_err(fault)?,
-          row.try_get("available").map_err(fault)?,
-        ),
-      );
-    }
-  }
+  let indexed = indexed_episodes(app, library).await.map_err(fault)?;
 
   for title in &planned {
-    let now = now_ms();
-    let made = sqlx::query(
-      "INSERT INTO titles (realm, owner, creator, name, kind, library_id, library_key, created_at, changed_at) \
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8) ON CONFLICT (library_id, library_key) DO NOTHING RETURNING id",
-    )
-    .bind(&realm)
-    .bind(&owner)
-    .bind(&creator)
-    .bind(&title.name)
-    .bind(title.kind.word())
-    .bind(library)
-    .bind(&title.key)
-    .bind(now)
-    .fetch_optional(&app.pool)
-    .await
-    .map_err(fault)?;
-    let (title_id, retired, new_title) = match made {
-      Some(row) => (row.try_get::<i64, _>("id").map_err(fault)?, false, true),
-      None => {
-        let row = sqlx::query("SELECT id, retired FROM titles WHERE library_id = $1 AND library_key = $2")
-          .bind(library)
-          .bind(&title.key)
-          .fetch_one(&app.pool)
-          .await
-          .map_err(fault)?;
-        (row.try_get("id").map_err(fault)?, row.try_get("retired").map_err(fault)?, false)
-      }
-    };
-    if retired {
+    let Some(title_id) = place_title(app, &shelf, title).await.map_err(fault)? else {
       continue;
-    }
-    if new_title && let Ok(Some((made, standing))) = store::title(&app.pool, title_id).await {
-      // A title a scan makes is owned as its library is; where the account service does not take it now, the
-      // next start's pass writes it.
-      if let Err(why) = app.own(&standing).await {
-        eprintln!("bmo-theater: the relations of title {title_id} were not written: {}", why.error);
-      }
-      app.publish("title.created", &made, &standing);
-    }
+    };
     for planned in &title.episodes {
       let Some(file) = by_path.get(planned.relative.as_str()) else {
         continue;
       };
-      let path = folder.join(&planned.relative);
-      match standing_episodes.get(&planned.relative) {
-        Some((id, size, modified, available)) => {
-          let reread = *size != file.size || *modified != file.modified_ms;
-          if !reread && *available {
-            continue;
-          }
-          sqlx::query(
-            "UPDATE episodes SET available = TRUE, byte_count = $2, modified_at = $3, path = $4, changed_at = $5 \
-             WHERE id = $1",
-          )
-          .bind(id)
-          .bind(file.size)
-          .bind(file.modified_ms)
-          .bind(path.to_string_lossy().as_ref())
-          .bind(now_ms())
-          .execute(&app.pool)
-          .await
-          .map_err(fault)?;
-          if reread {
-            let (probe, poster) = read_file(app, *id, &path).await;
-            write_read(app, *id, &probe, poster).await.map_err(fault)?;
-          }
-          counts.changed += 1;
-          publish_episode(app, "episode.changed", *id).await;
-        }
-        None => {
-          let file_name = planned.relative.rsplit('/').next().unwrap_or(&planned.relative).to_owned();
-          let media_type = video_type(names::extension(&file_name)).unwrap_or("application/octet-stream");
-          let now = now_ms();
-          let made = sqlx::query(
-            "INSERT INTO episodes (title_id, kind, season, number, name, path, library_id, library_key, file_name, \
-             media_type, byte_count, modified_at, creator, created_at, changed_at) \
-             VALUES ($1, 'episode', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $13) \
-             ON CONFLICT (library_id, library_key) DO NOTHING RETURNING id",
-          )
-          .bind(title_id)
-          .bind(planned.season)
-          .bind(planned.number)
-          .bind(&planned.name)
-          .bind(path.to_string_lossy().as_ref())
-          .bind(library)
-          .bind(&planned.relative)
-          .bind(&file_name)
-          .bind(media_type)
-          .bind(file.size)
-          .bind(file.modified_ms)
-          .bind(&creator)
-          .bind(now)
-          .fetch_optional(&app.pool)
-          .await
-          .map_err(fault)?;
-          let Some(made) = made else {
-            continue;
-          };
-          let id: i64 = made.try_get("id").map_err(fault)?;
-          let (probe, poster) = read_file(app, id, &path).await;
-          write_read(app, id, &probe, poster).await.map_err(fault)?;
-          counts.added += 1;
-          publish_episode(app, "episode.created", id).await;
-        }
+      let row = indexed.get(&planned.relative);
+      if place_episode(app, &shelf, title_id, planned, file, row, &mut counts)
+        .await
+        .map_err(fault)?
+      {
+        write_counts(app, scan, &counts).await.map_err(fault)?;
       }
-      write_counts(app, scan, &counts).await.map_err(fault)?;
     }
   }
 
-  let present: HashSet<&str> = found.iter().map(|file| file.relative.as_str()).collect();
-  for (key, (id, _, _, available)) in &standing_episodes {
-    if *available && !present.contains(key.as_str()) {
-      sqlx::query("UPDATE episodes SET available = FALSE, changed_at = $2 WHERE id = $1")
-        .bind(id)
-        .bind(now_ms())
-        .execute(&app.pool)
-        .await
-        .map_err(fault)?;
-      counts.missing += 1;
-      publish_episode(app, "episode.changed", *id).await;
-    }
-  }
+  mark_missing(app, &found, &indexed, &mut counts).await.map_err(fault)?;
   write_counts(app, scan, &counts).await.map_err(fault)
 }
 

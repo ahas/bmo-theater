@@ -7,6 +7,7 @@ use sqlx::postgres::PgRow;
 use sqlx::{PgPool, Postgres, QueryBuilder, Row};
 
 use crate::caller::Standing;
+use crate::progress;
 use crate::relations;
 use crate::wire::{
   Burn, BurnedFrom, Episode, EpisodeKind, Grant, JobState, Library, Permission, Playlist, Position, Realm,
@@ -107,17 +108,28 @@ pub async fn scan(pool: &PgPool, id: i64) -> Read<Option<Scan>> {
 // ---------------------------------------------------------------------------------------------------------
 // Titles
 
+/// The order of a title's episodes: numbered ones by season and number, then the rest, by name.
+macro_rules! episode_order {
+  () => {
+    "ORDER BY (e.number IS NULL), e.season NULLS LAST, e.number, e.name, e.id"
+  };
+}
+
 /// What a title is read with; every read adds its own condition after `WHERE NOT t.retired`. Its poster's size is
 /// that of its first episode with a poster, in the order of its episodes.
-pub const TITLE: &str = "SELECT t.*, \
+pub const TITLE: &str = concat!(
+  "SELECT t.*, \
   (SELECT COUNT(*) FROM episodes e WHERE e.title_id = t.id) AS episode_count, \
   EXISTS (SELECT 1 FROM episodes e WHERE e.title_id = t.id AND e.has_poster) AS has_poster, \
   GREATEST(t.created_at, (SELECT MAX(e.created_at) FROM episodes e WHERE e.title_id = t.id)) AS added_at, \
   poster.poster_width, poster.poster_height \
   FROM titles t LEFT JOIN LATERAL (SELECT e.poster_width, e.poster_height FROM episodes e \
     WHERE e.title_id = t.id AND e.has_poster \
-    ORDER BY (e.number IS NULL), e.season NULLS LAST, e.number, e.name, e.id LIMIT 1) poster ON TRUE \
-  WHERE NOT t.retired";
+    ",
+  episode_order!(),
+  " LIMIT 1) poster ON TRUE \
+  WHERE NOT t.retired"
+);
 
 pub fn title_of(row: &PgRow) -> Read<(Title, Standing)> {
   let kind: String = row.try_get("kind")?;
@@ -167,8 +179,8 @@ pub const EPISODE: &str = "SELECT e.*, t.realm, t.owner, t.creator AS title_crea
   FROM episodes e JOIN titles t ON t.id = e.title_id AND NOT t.retired \
   LEFT JOIN positions p ON p.episode_id = e.id AND p.account = ";
 
-/// The order of a title's episodes: numbered ones by season and number, then the rest, by name.
-pub const EPISODE_ORDER: &str = " ORDER BY (e.number IS NULL), e.season NULLS LAST, e.number, e.name, e.id";
+/// The order of a title's episodes, as a read's last words.
+pub const EPISODE_ORDER: &str = concat!(" ", episode_order!());
 
 /// An episode as it is stored, beside the wire's: its path and where it was indexed from.
 #[derive(Clone, Debug)]
@@ -177,6 +189,13 @@ pub struct Stored {
   pub standing: Standing,
   pub path: String,
   pub library_id: Option<i64>,
+}
+
+impl Stored {
+  /// The episode as a progress counts it.
+  pub fn item(&self) -> progress::Item {
+    (self.episode.id, self.episode.duration_ms, self.episode.position.clone())
+  }
 }
 
 pub fn episode_of(row: &PgRow) -> Read<Stored> {

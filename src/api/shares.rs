@@ -19,8 +19,8 @@ use crate::error::ApiError;
 use crate::relations::{Tuple, VIEWER};
 use crate::store::{self, Stored, share_of};
 use crate::wire::{
-  Episode, HeadQuery, NewShare, Page, Playlist, Realm, Share, ShareDeleted, ShareHead, SharesQuery,
-  Subtitle, TitleKind, now_ms,
+  Episode, HeadQuery, NewShare, Page, Playlist, Share, ShareDeleted, ShareHead, SharesQuery, Subtitle,
+  TitleKind, now_ms,
 };
 
 /// How many letters and digits a token holds.
@@ -208,12 +208,7 @@ pub async fn create(State(app): Shared, headers: HeaderMap, bytes: Bytes) -> Ans
     .await?
     .ok_or_else(|| ApiError::failed("the link was not kept"))?;
   // The one who makes a link owns it, beside the editors of what it opens.
-  let own = Standing {
-    realm: Realm::Mine,
-    owner: share.creator.clone(),
-    creator: share.creator.clone(),
-    object: share_object(&token),
-  };
+  let own = Standing::made_by(&share.creator, share_object(&token));
   if let Err(why) = app.own(&own).await {
     sqlx::query("DELETE FROM shares WHERE token = $1")
       .bind(&token)

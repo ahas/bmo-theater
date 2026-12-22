@@ -1,7 +1,8 @@
-//! The routes (`docs/api.md`): the helpers every route shares, the health and the event stream, each resource's
-//! routes in a module of its own, and the console face's routes beside them where a face stands.
+//! The routes (`docs/api.md`): the helpers every route shares, the health, each resource's routes and the event
+//! stream in a module of their own, and the console face's routes beside them where a face stands.
 
 mod episodes;
+mod events;
 pub mod grants;
 mod libraries;
 mod playlists;
@@ -12,10 +13,8 @@ mod titles;
 mod uploads;
 mod watching;
 
-use std::collections::HashMap;
-use std::convert::Infallible;
-use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::future::Future;
+use std::sync::Arc;
 
 use axum::Router;
 use axum::body::Bytes;
@@ -23,22 +22,15 @@ use axum::extract::rejection::QueryRejection;
 use axum::extract::{DefaultBodyLimit, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::middleware;
-use axum::response::sse::{Event as Sent, KeepAlive, Sse};
 use axum::response::{IntoResponse, Json, Response};
 use axum::routing::{delete, get, post, put};
-use futures_util::{StreamExt, stream};
 use serde::de::DeserializeOwned;
 
 use crate::app::App;
-use crate::caller::{caller, credential, header_text};
+use crate::caller::{Caller, Standing, credential};
 use crate::callers;
 use crate::error::ApiError;
-use crate::events::Record;
-use crate::relations::{Tuple, VIEWER};
-use crate::wire::{EventsQuery, Health, Page, StreamEvent};
-
-/// How often a comment line keeps a stream open.
-const KEEP_OPEN: Duration = Duration::from_secs(15);
+use crate::wire::{Health, Page};
 
 /// The most items a page answers, and how many where it names none.
 const MOST: i64 = 1000;
@@ -72,7 +64,7 @@ pub fn router(app: Arc<App>) -> Router {
 /// The routes the screens call, which the service's other callers reach as well.
 fn screens() -> Router<Arc<App>> {
   Router::new()
-    .route("/events", get(events))
+    .route("/events", get(events::read))
     .route("/libraries", get(libraries::list).post(libraries::create))
     .route(
       "/libraries/{libraryId}",
@@ -145,13 +137,48 @@ fn no_content() -> Response {
   StatusCode::NO_CONTENT.into_response()
 }
 
-/// A page's start and size, refused where the size is outside 1 to 1000.
-fn bounds(after: Option<i64>, limit: Option<i64>) -> Answer<(i64, i64)> {
+/// A page's size, refused where it is outside 1 to 1000.
+fn page_size(limit: Option<i64>) -> Answer<i64> {
   let limit = limit.unwrap_or(PAGE);
   if !(1..=MOST).contains(&limit) {
     return Err(ApiError::bad_request("limit is 1 to 1000"));
   }
-  Ok((after.unwrap_or(i64::MIN), limit))
+  Ok(limit)
+}
+
+/// A page of the members of a list the caller reads. `read` answers the list's rows after the member named, at
+/// most one past `limit`; a page the account service's relations thin reads on past the last row read until it
+/// is whole or the rows end.
+async fn visible_page<T, F, Rows>(
+  app: &App,
+  caller: &Caller,
+  mut after: Option<i64>,
+  limit: i64,
+  read: F,
+  id: fn(&T) -> i64,
+) -> Answer<Page<T>>
+where
+  F: Fn(Option<i64>) -> Rows,
+  Rows: Future<Output = Answer<Vec<(T, Standing)>>>,
+{
+  let mut items = Vec::new();
+  loop {
+    let rows = read(after).await?;
+    let ended = rows.len() as i64 <= limit;
+    after = rows.last().map(|(row, _)| id(row));
+    items.extend(app.visible(caller, rows).await?);
+    if ended || items.len() as i64 > limit {
+      break;
+    }
+  }
+  Ok(paged(items, limit))
+}
+
+/// The `ILIKE` pattern of the names holding `part`, where it holds more than spaces.
+fn name_pattern(part: Option<&str>) -> Option<String> {
+  let part = part.map(str::trim).filter(|part| !part.is_empty())?;
+  let escaped = part.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_");
+  Some(format!("%{escaped}%"))
 }
 
 /// The first `limit` of rows read one past it, and whether more stand.
@@ -186,159 +213,4 @@ async fn health(State(app): Shared, headers: HeaderMap) -> Answer<Json<Health>> 
     reason,
     version: crate::VERSION.to_owned(),
   }))
-}
-
-// ---------------------------------------------------------------------------------------------------------
-// The event stream
-
-fn sent(event: &StreamEvent) -> Sent {
-  Sent::default()
-    .event(event.kind.clone())
-    .id(event.id.to_string())
-    .json_data(event)
-    .unwrap_or_else(|_| Sent::default().comment("an event that did not render"))
-}
-
-/// Who reads the events of one stream or page: the kinds asked for, the account's own events, and the members
-/// the account service names the reader a viewer of, each object asked once.
-struct EventReader {
-  app: Arc<App>,
-  subject: String,
-  account: Option<String>,
-  kinds: Option<Vec<String>>,
-  known: Mutex<HashMap<String, bool>>,
-}
-
-impl EventReader {
-  fn wanted(&self, record: &Record) -> bool {
-    self.kinds.as_ref().is_none_or(|kinds| kinds.contains(&record.event.kind))
-      && record.account.as_ref().is_none_or(|account| Some(account) == self.account.as_ref())
-  }
-
-  /// The objects of `records` not yet asked, asked in one check.
-  async fn learn(&self, records: &[Record]) -> Result<(), ApiError> {
-    let mut asked: Vec<String> = Vec::new();
-    {
-      let known = self.known.lock().map_err(|_| ApiError::failed("the event reader broke"))?;
-      for record in records.iter().filter(|record| self.wanted(record)) {
-        if let Some(object) = &record.object
-          && !known.contains_key(object)
-          && !asked.contains(object)
-        {
-          asked.push(object.clone());
-        }
-      }
-    }
-    let tuples: Vec<Tuple> = asked
-      .iter()
-      .map(|object| Tuple {
-        subject: self.subject.clone(),
-        relation: VIEWER,
-        object: object.clone(),
-      })
-      .collect();
-    let allowed = self.app.relations.checks(&tuples).await?;
-    let mut known = self.known.lock().map_err(|_| ApiError::failed("the event reader broke"))?;
-    known.extend(asked.into_iter().zip(allowed));
-    Ok(())
-  }
-
-  /// Whether a record already learnt is read.
-  fn known(&self, record: &Record) -> bool {
-    self.wanted(record)
-      && match &record.object {
-        None => true,
-        Some(object) => self.known.lock().is_ok_and(|known| known.get(object) == Some(&true)),
-      }
-  }
-
-  /// Whether a record is read, its object asked where it was not; one the account service does not answer is
-  /// not handed on.
-  async fn sees(&self, record: &Record) -> bool {
-    if let Err(why) = self.learn(std::slice::from_ref(record)).await {
-      eprintln!("bmo-theater: an event was held back: {}", why.error);
-      return false;
-    }
-    self.known(record)
-  }
-}
-
-async fn events(
-  State(app): Shared,
-  headers: HeaderMap,
-  given: Result<Query<EventsQuery>, QueryRejection>,
-) -> Answer<Response> {
-  let given = query(given)?;
-  let caller = caller(&app.settings, &headers)?;
-  let resumed = header_text(&headers, "last-event-id").and_then(|id| id.parse::<i64>().ok());
-  let after = resumed.or(given.after);
-  let kinds: Option<Vec<String>> = given
-    .kinds
-    .as_deref()
-    .map(|kinds| kinds.split(',').map(str::trim).map(str::to_owned).collect());
-  // Who reads an event is the account service's answer for its object, asked once per object a stream meets.
-  let subject = caller.subject()?;
-  let reader = Arc::new(EventReader {
-    app: Arc::clone(&app),
-    subject,
-    account: caller.account.clone(),
-    kinds,
-    known: Mutex::new(HashMap::new()),
-  });
-  let gone =
-    || ApiError::gone("The events after that number are no longer kept; read the collections again.");
-  let paged = header_text(&headers, "accept").is_some_and(|accepted| accepted.contains("application/json"));
-  if paged {
-    let limit = given.limit.unwrap_or(50);
-    if !(1..=500).contains(&limit) {
-      return Err(ApiError::bad_request("limit is 1 to 500"));
-    }
-    let (records, is_gone) = app.events.after(after.unwrap_or(app.events.first()));
-    if is_gone && after.is_some() {
-      return Err(gone());
-    }
-    reader.learn(&records).await?;
-    let records: Vec<_> = records.into_iter().filter(|record| reader.known(record)).collect();
-    let more = records.len() > limit as usize;
-    let items = records.into_iter().take(limit as usize).map(|record| record.event).collect();
-    return Ok(Json(Page::<StreamEvent> { items, more }).into_response());
-  }
-  let live = app.events.subscribe();
-  let backlog = match after {
-    Some(after) => {
-      let (records, is_gone) = app.events.after(after);
-      if is_gone {
-        return Err(gone());
-      }
-      records
-    }
-    None => Vec::new(),
-  };
-  let cursor = backlog
-    .last()
-    .map(|record| record.event.id)
-    .or(after)
-    .unwrap_or_else(|| app.events.latest());
-  let live = stream::unfold((live, cursor), |(mut live, cursor)| async move {
-    loop {
-      match live.recv().await {
-        Ok(record) if record.event.id > cursor => {
-          let id = record.event.id;
-          return Some((record, (live, id)));
-        }
-        Ok(_) | Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
-        Err(tokio::sync::broadcast::error::RecvError::Closed) => return None,
-      }
-    }
-  });
-  let stream = stream::iter(backlog)
-    .chain(live)
-    .filter(move |record| {
-      let reader = Arc::clone(&reader);
-      let record = record.clone();
-      async move { reader.sees(&record).await }
-    })
-    .map(|record| Ok::<_, Infallible>(sent(&record.event)))
-    .take_until(app.events.stopped());
-  Ok(Sse::new(stream).keep_alive(KeepAlive::new().interval(KEEP_OPEN)).into_response())
 }

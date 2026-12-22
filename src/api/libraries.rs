@@ -9,8 +9,10 @@ use axum::http::HeaderMap;
 use axum::response::{IntoResponse, Json, Response};
 use sqlx::{Postgres, QueryBuilder, Row};
 
-use super::{Answer, Shared, body, bounds, created, id_of, no_content, one_line, paged, query};
-use crate::app::{App, remove_file, remove_folder};
+use super::{
+  Answer, Shared, body, created, id_of, no_content, one_line, page_size, paged, query, visible_page,
+};
+use crate::app::App;
 use crate::caller::caller;
 use crate::error::ApiError;
 use crate::scan::{self, root_name, walk};
@@ -24,29 +26,24 @@ pub async fn list(
 ) -> Answer<Json<Page<Library>>> {
   let given = query(given)?;
   let caller = caller(&app.settings, &headers)?;
-  let (after, limit) = bounds(given.after, given.limit)?;
-  // Bounded by the query, then checked against the account service's relations, reading on until the page is
-  // whole or the rows end.
-  let mut items = Vec::new();
-  let mut cursor = after;
-  loop {
-    let mut select = QueryBuilder::<Postgres>::new(format!("{LIBRARY} WHERE "));
-    caller.push_listed(&mut select, "l", given.realm)?;
-    select
-      .push(" AND l.id > ")
-      .push_bind(cursor)
-      .push(" ORDER BY l.id LIMIT ")
-      .push_bind(limit + 1);
-    let rows = select.build().fetch_all(&app.pool).await?;
-    let read = rows.iter().map(library_of).collect::<Result<Vec<_>, _>>()?;
-    let ended = read.len() as i64 <= limit;
-    cursor = read.last().map_or(cursor, |(library, _)| library.id);
-    items.extend(app.visible(&caller, read).await?);
-    if ended || items.len() as i64 > limit {
-      break;
+  let limit = page_size(given.limit)?;
+  let read = |after: Option<i64>| {
+    let (app, caller, realm) = (&app, &caller, given.realm);
+    async move {
+      let mut select = QueryBuilder::<Postgres>::new(format!("{LIBRARY} WHERE "));
+      caller.push_listed(&mut select, "l", realm)?;
+      select
+        .push(" AND l.id > ")
+        .push_bind(after.unwrap_or(i64::MIN))
+        .push(" ORDER BY l.id LIMIT ")
+        .push_bind(limit + 1);
+      let rows = select.build().fetch_all(&app.pool).await?;
+      Ok(rows.iter().map(library_of).collect::<Result<Vec<_>, _>>()?)
     }
-  }
-  Ok(Json(paged(items, limit)))
+  };
+  Ok(Json(
+    visible_page(&app, &caller, given.after, limit, read, |library: &Library| library.id).await?,
+  ))
 }
 
 /// A library's path checked: an absolute folder the service reads, outside its file root, inside the own ground
@@ -170,14 +167,8 @@ pub async fn delete(State(app): Shared, headers: HeaderMap, Path(id): Path<Strin
   .await?;
   sqlx::query("DELETE FROM libraries WHERE id = $1").bind(id).execute(&app.pool).await?;
   for row in &derived {
-    let episode: i64 = row.try_get("episode")?;
-    remove_file(&app.poster_path(episode)).await;
-    if row.try_get::<bool, _>("filed")? {
-      remove_folder(&app.episode_folder(episode)).await;
-    }
-    if let Some(subtitle) = row.try_get::<Option<i64>, _>("subtitle")? {
-      remove_folder(&app.subtitle_folder(subtitle)).await;
-    }
+    let subtitle: Option<i64> = row.try_get("subtitle")?;
+    app.remove_derived(row.try_get("episode")?, row.try_get("filed")?, subtitle).await;
   }
   app.publish("library.deleted", Deleted { id }, &standing);
   Ok(no_content())
@@ -209,7 +200,7 @@ pub async fn scans(
   let caller = caller(&app.settings, &headers)?;
   let id = id_of(&id, "library")?;
   app.read(&caller, store::library(&app.pool, id).await?, "library").await?;
-  let (_, limit) = bounds(None, given.limit)?;
+  let limit = page_size(given.limit)?;
   let before = given.after.unwrap_or(i64::MAX);
   let rows = sqlx::query("SELECT * FROM scans WHERE library_id = $1 AND id < $2 ORDER BY id DESC LIMIT $3")
     .bind(id)

@@ -8,12 +8,12 @@ use axum::response::{Json, Response};
 use sqlx::{Postgres, QueryBuilder, Row};
 
 use super::episodes::watchable;
-use super::{Answer, Shared, bounds, no_content, paged, query};
+use super::{Answer, Shared, no_content, page_size, paged, query, visible_page};
 use crate::caller::caller;
 use crate::error::ApiError;
 use crate::progress::{on_main_line, up_next};
 use crate::relations;
-use crate::store::{self, EPISODE, episode_of};
+use crate::store::{self, EPISODE, Stored, episode_of};
 use crate::wire::{Episode, Page, RealmQuery, TitleKind, now_ms};
 
 /// How long a show stays in next up after its last position: thirty days.
@@ -27,42 +27,39 @@ pub async fn list(
   let given = query(given)?;
   let caller = caller(&app.settings, &headers)?;
   let account = caller.account()?.to_owned();
-  let (_, limit) = bounds(None, given.limit)?;
-  // Bounded by the query, then checked against the account service's relations, reading on until the page is
-  // whole or the rows end.
-  let mut items = Vec::new();
-  let mut cursor = given.after;
-  loop {
-    let mut select = QueryBuilder::<Postgres>::new(EPISODE);
-    select
-      .push_bind(account.clone())
-      .push(" WHERE p.seconds > 0 AND NOT p.done AND NOT p.set_aside AND ");
-    caller.push_listed(&mut select, "t", given.realm)?;
-    if let Some(after) = cursor {
+  let limit = page_size(given.limit)?;
+  let read = |after: Option<i64>| {
+    let (app, caller, account, realm) = (&app, &caller, &account, given.realm);
+    async move {
+      let mut select = QueryBuilder::<Postgres>::new(EPISODE);
       select
-        .push(
-          " AND (p.updated_at, e.id) < (SELECT a.updated_at, a.episode_id FROM positions a \
-           WHERE a.account = ",
-        )
         .push_bind(account.clone())
-        .push(" AND a.episode_id = ")
-        .push_bind(after)
-        .push(")");
+        .push(" WHERE p.seconds > 0 AND NOT p.done AND NOT p.set_aside AND ");
+      caller.push_listed(&mut select, "t", realm)?;
+      if let Some(after) = after {
+        select
+          .push(
+            " AND (p.updated_at, e.id) < (SELECT a.updated_at, a.episode_id FROM positions a \
+             WHERE a.account = ",
+          )
+          .push_bind(account.clone())
+          .push(" AND a.episode_id = ")
+          .push_bind(after)
+          .push(")");
+      }
+      select.push(" ORDER BY p.updated_at DESC, e.id DESC LIMIT ").push_bind(limit + 1);
+      let rows = select.build().fetch_all(&app.pool).await?;
+      Ok(
+        rows
+          .iter()
+          .map(|row| episode_of(row).map(|stored| (stored.episode, stored.standing)))
+          .collect::<Result<Vec<_>, _>>()?,
+      )
     }
-    select.push(" ORDER BY p.updated_at DESC, e.id DESC LIMIT ").push_bind(limit + 1);
-    let rows = select.build().fetch_all(&app.pool).await?;
-    let read = rows
-      .iter()
-      .map(|row| episode_of(row).map(|stored| (stored.episode, stored.standing)))
-      .collect::<Result<Vec<_>, _>>()?;
-    let ended = read.len() as i64 <= limit;
-    cursor = read.last().map(|(episode, _)| episode.id).or(cursor);
-    items.extend(app.visible(&caller, read).await?);
-    if ended || items.len() as i64 > limit {
-      break;
-    }
-  }
-  Ok(Json(paged(items, limit)))
+  };
+  Ok(Json(
+    visible_page(&app, &caller, given.after, limit, read, |episode: &Episode| episode.id).await?,
+  ))
 }
 
 pub async fn set_aside(State(app): Shared, headers: HeaderMap, Path(id): Path<String>) -> Answer<Response> {
@@ -92,7 +89,7 @@ pub async fn next_up(
   let given = query(given)?;
   let caller = caller(&app.settings, &headers)?;
   let account = caller.account()?.to_owned();
-  let (_, limit) = bounds(None, given.limit)?;
+  let limit = page_size(given.limit)?;
   let mut select = QueryBuilder::<Postgres>::new(
     "SELECT t.id FROM titles t JOIN episodes e ON e.title_id = t.id \
      JOIN positions p ON p.episode_id = e.id AND p.account = ",
@@ -117,10 +114,7 @@ pub async fn next_up(
       .iter()
       .map(|stored| on_main_line(TitleKind::Show, stored.episode.season, stored.episode.number))
       .collect();
-    let items: Vec<_> = stored
-      .iter()
-      .map(|stored| (stored.episode.id, stored.episode.duration_ms, stored.episode.position.clone()))
-      .collect();
+    let items: Vec<_> = stored.iter().map(Stored::item).collect();
     let Some(at) = up_next(&items, &main) else {
       continue;
     };

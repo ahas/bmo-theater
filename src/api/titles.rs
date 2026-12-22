@@ -7,13 +7,15 @@ use axum::http::HeaderMap;
 use axum::response::{Json, Response};
 use sqlx::{Postgres, QueryBuilder, Row};
 
-use super::{Answer, Shared, body, bounds, created, id_of, no_content, one_line, paged, query};
-use crate::app::{App, remove_file, remove_folder};
+use super::{
+  Answer, Shared, body, created, id_of, name_pattern, no_content, one_line, page_size, query, visible_page,
+};
+use crate::app::App;
 use crate::caller::{Caller, Standing, caller};
 use crate::error::ApiError;
 use crate::progress::{on_main_line, title_progress};
 use crate::range;
-use crate::store::{self, TITLE, title_of};
+use crate::store::{self, Stored, TITLE, title_of};
 use crate::wire::{
   Deleted, Episode, NewTitle, Page, Progress, Title, TitleChange, TitleKind, TitleOrder, TitlesQuery,
   now_ms,
@@ -26,48 +28,42 @@ pub async fn list(
 ) -> Answer<Json<Page<Title>>> {
   let given = query(given)?;
   let caller = caller(&app.settings, &headers)?;
-  let (after, limit) = bounds(given.after, given.limit)?;
+  let limit = page_size(given.limit)?;
   let order = given.order.unwrap_or_default();
-  // The rows are bounded by the query, then each is checked against the account service's relations; a page
-  // the relations thin reads on past the last row read until it is whole or the rows end.
-  let mut items = Vec::new();
-  let mut cursor = given.after;
-  loop {
-    let mut select = QueryBuilder::<Postgres>::new(match order {
-      TitleOrder::Id => format!("{TITLE} AND "),
-      _ => format!("WITH listed AS ({TITLE} AND "),
-    });
-    caller.push_listed(&mut select, "t", given.realm)?;
-    if let Some(kind) = given.kind {
-      select.push(" AND t.kind = ").push_bind(kind.word());
+  let pattern = name_pattern(given.q.as_deref());
+  let read = |after: Option<i64>| {
+    let (app, caller, given, pattern) = (&app, &caller, &given, &pattern);
+    async move {
+      let mut select = QueryBuilder::<Postgres>::new(match order {
+        TitleOrder::Id => format!("{TITLE} AND "),
+        _ => format!("WITH listed AS ({TITLE} AND "),
+      });
+      caller.push_listed(&mut select, "t", given.realm)?;
+      if let Some(kind) = given.kind {
+        select.push(" AND t.kind = ").push_bind(kind.word());
+      }
+      if let Some(library) = given.library_id {
+        select.push(" AND t.library_id = ").push_bind(library);
+      }
+      if let Some(pattern) = pattern {
+        select.push(" AND t.name ILIKE ").push_bind(pattern.clone());
+      }
+      if order == TitleOrder::Id {
+        select
+          .push(" AND t.id > ")
+          .push_bind(after.unwrap_or(i64::MIN))
+          .push(" ORDER BY t.id LIMIT ")
+          .push_bind(limit + 1);
+      } else {
+        ordered(&mut select, order, caller.account()?, after, limit);
+      }
+      let rows = select.build().fetch_all(&app.pool).await?;
+      Ok(rows.iter().map(title_of).collect::<Result<Vec<_>, _>>()?)
     }
-    if let Some(library) = given.library_id {
-      select.push(" AND t.library_id = ").push_bind(library);
-    }
-    if let Some(part) = given.q.as_deref().map(str::trim).filter(|part| !part.is_empty()) {
-      let escaped = part.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_");
-      select.push(" AND t.name ILIKE ").push_bind(format!("%{escaped}%"));
-    }
-    if order == TitleOrder::Id {
-      select
-        .push(" AND t.id > ")
-        .push_bind(cursor.unwrap_or(after))
-        .push(" ORDER BY t.id LIMIT ")
-        .push_bind(limit + 1);
-    } else {
-      ordered(&mut select, order, caller.account()?, cursor, limit);
-    }
-    let rows = select.build().fetch_all(&app.pool).await?;
-    let read = rows.iter().map(title_of).collect::<Result<Vec<_>, _>>()?;
-    let ended = read.len() as i64 <= limit;
-    cursor = read.last().map(|(title, _)| title.id);
-    items.extend(app.visible(&caller, read).await?);
-    if ended || items.len() as i64 > limit {
-      break;
-    }
-  }
-  items.truncate(limit as usize + 1);
-  Ok(Json(paged(items, limit)))
+  };
+  Ok(Json(
+    visible_page(&app, &caller, given.after, limit, read, |title: &Title| title.id).await?,
+  ))
 }
 
 /// The rest of a list in an order other than by id, `select` holding the titles listed as `listed` so far: each
@@ -248,13 +244,9 @@ pub async fn delete(State(app): Shared, headers: HeaderMap, Path(id): Path<Strin
       .await?;
   }
   for row in &derived {
-    let episode: i64 = row.try_get("episode")?;
     if row.try_get::<bool, _>("filed")? {
-      remove_folder(&app.episode_folder(episode)).await;
-      remove_file(&app.poster_path(episode)).await;
-      if let Some(subtitle) = row.try_get::<Option<i64>, _>("subtitle")? {
-        remove_folder(&app.subtitle_folder(subtitle)).await;
-      }
+      let subtitle: Option<i64> = row.try_get("subtitle")?;
+      app.remove_derived(row.try_get("episode")?, true, subtitle).await;
     }
   }
   app.publish("title.deleted", Deleted { id: title.id }, &standing);
@@ -307,9 +299,6 @@ pub async fn progress(
     .iter()
     .map(|stored| on_main_line(title.kind, stored.episode.season, stored.episode.number))
     .collect();
-  let items: Vec<_> = stored
-    .into_iter()
-    .map(|stored| (stored.episode.id, stored.episode.duration_ms, stored.episode.position))
-    .collect();
+  let items: Vec<_> = stored.iter().map(Stored::item).collect();
   Ok(Json(title_progress(&items, &main)))
 }
