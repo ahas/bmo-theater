@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 // The theater's screens stood up in a browser with no console around them (`tests/browser/screens.test.ts`): the
 // client as a layer, the language packs read up front, the relay answered by the test, and the page drawn in the
 // browser alone, since every call it makes is the test's to answer. The build, its output, the bundler's cache and
-// what the test draws for the host — its media and the layer's words — stand under the client's own packages, so
+// what the test draws for the host — its video and the layer's words — stand under the client's own packages, so
 // nothing is written beside the sources.
 
 const client = fileURLToPath(new URL("../../..", import.meta.url));

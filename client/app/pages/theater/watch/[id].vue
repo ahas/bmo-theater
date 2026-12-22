@@ -17,7 +17,7 @@
     </ToolBar>
 
     <DefineList>
-      <section v-if="playlist" :aria-label="playlist.name" class="pb-4" data-watch-section>
+      <section v-if="playlist" :aria-label="playlist.name" class="pb-4">
         <h2 class="flex h-11 items-center gap-3 px-4 text-lg font-medium text-highlighted">
           <span class="truncate">{{ playlist.name }}</span>
           <span class="shrink-0 text-sm font-normal text-muted tabular-nums"><RollingNumber :value="(at ?? 0) + 1" />/{{ countText(playlist.episodeIds.length) }}</span>
@@ -39,7 +39,7 @@
       </section>
 
       <template v-else-if="section">
-        <section v-if="nextEpisode" :aria-label="$t('theater.label.next_episode')" class="pb-4" data-watch-next>
+        <section v-if="nextEpisode" :aria-label="$t('theater.label.next_episode')" class="pb-4">
           <h2 class="flex h-11 items-center px-4 text-lg font-medium text-highlighted">{{ $t("theater.label.next_episode") }}</h2>
           <ul class="flex flex-col">
             <EpisodeRow :episode="nextEpisode" :watched="watchedEpisode(nextEpisode)" :to="`/theater/watch/${nextEpisode.id}`" :poster="posterOf(nextEpisode)">
@@ -48,7 +48,7 @@
           </ul>
         </section>
 
-        <section :aria-label="section.name(t)" class="pb-4" data-watch-section>
+        <section :aria-label="section.name(t)" class="pb-4">
           <h2 class="flex h-11 items-center gap-3 px-4 text-lg font-medium text-highlighted">
             <span class="truncate">{{ section.name(t) }}</span>
             <span class="shrink-0 text-sm font-normal text-muted tabular-nums"><RollingNumber :value="sectionPlace + 1" />/{{ countText(section.episodes.length) }}</span>
@@ -71,13 +71,13 @@
 
     <!-- One splitter at every width and in every mode, the player always the first thing in its main region, so
          neither the width crossing nor a change of mode draws the player again. -->
-    <div ref="room" class="min-h-0 flex-1" :data-watch-layout="layout">
+    <div ref="room" class="min-h-0 flex-1">
       <USplitter id="theater-watch" auto-save-id="theater-watch" :items="regions" :ui="{ handle: SPLIT_HANDLE }" class="h-full min-h-0">
         <template #main>
-          <div ref="main" class="watch-main flex h-full min-h-0 w-full min-w-0 flex-col" :class="layout === 'theater' ? 'overflow-y-auto' : 'overflow-hidden'" data-watch-main>
+          <div ref="main" class="watch-main flex h-full min-h-0 w-full min-w-0 flex-col" :class="layout === 'theater' ? 'overflow-y-auto' : 'overflow-hidden'">
             <PlayerStage v-model:track="track" class="theater-stage" :failed="failed" :player="player" :controls="controls" @position="keep" @leaving="keepLeaving" @ended="ended" @next="goNext(true)" />
 
-            <div ref="rest" class="min-w-0" :class="layout === 'theater' ? '' : 'min-h-0 flex-1 overflow-y-auto'" data-watch-rest>
+            <div ref="rest" class="min-w-0" :class="layout === 'theater' ? '' : 'min-h-0 flex-1 overflow-y-auto'">
               <header class="flex flex-col gap-1 px-4 py-4">
                 <h1 v-if="episode" class="text-xl font-semibold text-highlighted">{{ episodeTitle(episode) }}</h1>
                 <SkeletonLine v-else size="lg" width="w-1/2" />
@@ -93,7 +93,7 @@
         </template>
 
         <template #list>
-          <div ref="column" class="h-full min-h-0 w-full min-w-0 overflow-y-auto pt-2" data-watch-list>
+          <div ref="column" class="h-full min-h-0 w-full min-w-0 overflow-y-auto pt-2">
             <UseList />
           </div>
         </template>

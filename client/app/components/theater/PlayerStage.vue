@@ -2,7 +2,7 @@
   <!-- Where an episode plays (`docs/design.md`, 「The console」): the layer's video player over the episode's stream,
        filling the black stage its screen sizes, a skeleton while the episode is read, or why it cannot play. The
        screen's own controls stand in the player's bar. -->
-  <div data-player-stage class="shrink-0 bg-black">
+  <div class="shrink-0 bg-black">
     <p v-if="props.failed" role="alert" class="flex size-full items-center justify-center p-4 text-center text-base text-white">{{ props.failed }}</p>
     <VideoPlayer
       v-else-if="props.player"

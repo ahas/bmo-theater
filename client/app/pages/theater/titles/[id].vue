@@ -19,8 +19,8 @@
       <template v-else>
         <!-- The band: the poster blurred across the screen's width under a veil of the page's own ground, so the
              words on it read in either theme. -->
-        <section data-title-band class="relative isolate overflow-hidden bg-elevated" :aria-label="title?.name">
-          <img v-if="poster" data-title-backdrop :src="poster" alt="" aria-hidden="true" class="absolute inset-0 -z-10 size-full scale-110 object-cover blur-2xl">
+        <section class="relative isolate overflow-hidden bg-elevated" :aria-label="title?.name">
+          <img v-if="poster" :src="poster" alt="" aria-hidden="true" class="absolute inset-0 -z-10 size-full scale-110 object-cover blur-2xl">
           <span class="absolute inset-0 -z-10 bg-default/80" aria-hidden="true" />
 
           <div class="flex flex-col gap-4 p-4 sm:flex-row sm:items-end sm:gap-6 sm:p-6">
@@ -47,7 +47,6 @@
               <div class="flex flex-wrap items-center gap-2 pt-2">
                 <UButton
                   v-if="playing"
-                  data-title-play
                   class="badge-ink max-w-full pointer-coarse:min-h-11"
                   icon="i-material-symbols-play-arrow"
                   :label="playing.label"
@@ -55,7 +54,7 @@
                   :to="watchPath(playing.episode.id, false)"
                 />
                 <div class="flex items-center gap-1">
-                  <IconButton v-if="playing?.resumes" data-title-from-start icon="i-material-symbols-replay" class="pointer-coarse:size-11 pointer-coarse:justify-center" :label="$t('theater.action.from_start')" :to="watchPath(playing.episode.id, true)" />
+                  <IconButton v-if="playing?.resumes" icon="i-material-symbols-replay" class="pointer-coarse:size-11 pointer-coarse:justify-center" :label="$t('theater.action.from_start')" :to="watchPath(playing.episode.id, true)" />
                   <IconButton v-if="playing" icon="i-material-symbols-playlist-add" class="pointer-coarse:size-11 pointer-coarse:justify-center" :label="$t('theater.action.add_to_playlist')" @click="addToPlaylist(playing.episode)" />
                   <IconButton v-if="playing" icon="i-material-symbols-share-outline" class="pointer-coarse:size-11 pointer-coarse:justify-center" :label="$t('theater.action.share')" @click="share(playing.episode)" />
                 </div>

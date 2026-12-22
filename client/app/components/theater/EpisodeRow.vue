@@ -41,7 +41,7 @@
       <template #title>
         <span class="flex min-w-0 items-baseline gap-2">
           <span v-if="code" class="shrink-0 text-sm font-normal text-muted tabular-nums">{{ code }}</span>
-          <span class="line-clamp-2 min-w-0 break-words" data-episode-name>{{ props.episode.name }}</span>
+          <span class="line-clamp-2 min-w-0 break-words">{{ props.episode.name }}</span>
         </span>
       </template>
 
@@ -49,13 +49,11 @@
         <span class="flex min-w-0 items-center gap-2">
           <UIcon v-if="!props.episode.available" name="i-material-symbols-link-off" class="size-4 shrink-0 text-warning sm:@sm:hidden" aria-hidden="true" />
           <UIcon v-else-if="watched.done" name="i-material-symbols-check-circle" class="size-4 shrink-0 text-primary sm:@sm:hidden" aria-hidden="true" />
-          <span class="truncate" data-episode-line
-            ><span v-if="lead" class="sm:@sm:hidden">{{ lead }}</span>{{ about }}<span v-if="tail" class="sm:@sm:hidden">{{ tail }}</span></span
-          >
+          <span class="truncate"><span v-if="lead" class="sm:@sm:hidden">{{ lead }}</span>{{ about }}<span v-if="tail" class="sm:@sm:hidden">{{ tail }}</span></span>
         </span>
       </template>
 
-      <span class="hidden shrink-0 items-center gap-2 text-sm text-muted tabular-nums sm:@sm:flex" data-episode-length>
+      <span class="hidden shrink-0 items-center gap-2 text-sm text-muted tabular-nums sm:@sm:flex">
         <UIcon v-if="!props.episode.available" name="i-material-symbols-link-off" class="size-5 text-warning" aria-hidden="true" />
         <UIcon v-else-if="watched.done" name="i-material-symbols-check-circle" class="size-5 text-primary" aria-hidden="true" />
         <span>{{ lengthText }}</span>

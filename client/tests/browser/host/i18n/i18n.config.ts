@@ -4,9 +4,8 @@ import ko from "../../../../i18n/ko.json";
 import zhCN from "../../../../i18n/zh-CN.json";
 import common from "#theater-host-words";
 
-// The words the screens read: the bundle's own packs, and the layer's `common` keys a console answers, which the test
-// writes into the host's cache before the host starts (the console's own words where it is handed them, the keys
-// themselves otherwise).
+// The words the screens read: the bundle's own packs, and the layer's `common` keys a console answers, read from the
+// file the test writes into the host's cache before the host starts; it names none, so those keys stand as they are.
 
 export default defineI18nConfig(() => ({
   legacy: false,
