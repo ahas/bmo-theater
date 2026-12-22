@@ -29,12 +29,12 @@ key>`, one of three:
   `viewer` on `theater/link:*` and name no person; `/health` needs `viewer` on `theater/health:root`; the three
   `/links` reads need `viewer` on `theater/link-read:root`, asked of the key alone, the reader named in `Owner-Key`;
   the three project-source reads need `viewer` on `theater/source:*`; every other route needs `viewer` for a `GET`
-  or `HEAD` and `editor` for anything else on `theater/screen:*`. All but the share reads, the health and `/links`
-  name the account in `Owner-Key`, and the check is asked twice, both holding: the unit's own line on the object,
-  and, for the person, that the unit acts for them (`act_for` on `theater/user:<id>`) and they hold it. A path is
-  filed by a key only where both hold `editor` on `theater/filing:path`, asked the same way. A key the account
-  service does not know, one holding less, and a call naming no account id where one is needed are 403 `forbidden`;
-  a check it does not answer is 502 `access-unchecked`. The console's key, the one holding `editor` on
+  or `HEAD` and `editor` for anything else on `theater/screen:*`. All but the share reads and the health name the
+  account in `Owner-Key`. For all of these but `/links`, the check is asked twice, both holding: the unit's own line
+  on the object, and, for the person, that the unit acts for them (`act_for` on `theater/user:<id>`) and they hold
+  it. A path is filed by a key only where both hold `editor` on `theater/filing:path`, asked the same way. A key the
+  account service does not know, one holding less, and a call naming no account id where one is needed are 403
+  `forbidden`; a check it does not answer is 502 `access-unchecked`. The console's key, the one holding `editor` on
   `theater/console:root`, is taken by the console face as its credential is. What the account reaches is judged as
   for any caller. The unit's lines are declared to the account service (`PUT /relations/designed`) under its own
   key, the data root's `env/identity/theater.token`, each time it starts, asked again while the account service does
