@@ -18,9 +18,9 @@ use crate::store::{self, TITLE, title_of};
 use crate::wire::Title;
 
 /// The one kind of thing the theater lets another unit link.
-pub const KIND: &str = "title";
+pub(crate) const KIND: &str = "title";
 /// The icon a linked title stands by.
-pub const ICON: &str = "i-material-symbols-movie-outline";
+pub(crate) const ICON: &str = "i-material-symbols-movie-outline";
 /// The most a find answers.
 const FIND_MOST: i64 = 50;
 

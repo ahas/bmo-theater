@@ -7,7 +7,7 @@ pub mod grants;
 mod libraries;
 mod playlists;
 pub mod shares;
-mod source;
+pub(crate) mod source;
 mod subtitles;
 mod titles;
 mod uploads;
