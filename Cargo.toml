@@ -14,6 +14,8 @@ async-trait = "0.1.92"
 axum = { version = "0.8.9", features = ["macros", "multipart", "ws"] }
 # The account service's delegation chain client: the unit's designed relations declared under its own key.
 bmo-chain = { path = "../../base/chat/chain" }
+# The client the service states its attachment through.
+bmo-app-attach = { path = "../../base/app-sdk/crates/attach" }
 # The road between units of one machine: the socket beside a port.
 bmo-app-transport = { path = "../../base/app-sdk/crates/transport" }
 clap = { version = "4.6.7", features = ["derive", "env"] }
@@ -53,6 +55,8 @@ test = false
 [dependencies]
 # The console face's question of whether a key is the console's is an async trait.
 async-trait.workspace = true
+# The attachment stated to the account service as the service serves.
+bmo-app-attach.workspace = true
 # The routes the service answers on, an upload's parts among them.
 axum.workspace = true
 # The road this unit answers on beside its port: its socket, and the address itself.

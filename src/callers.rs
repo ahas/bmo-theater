@@ -18,6 +18,8 @@ use crate::relations::{self, EDITOR, VIEWER};
 pub const SCREENS: &str = "theater/screen:*";
 /// The three reads of a project's source.
 pub const SOURCES: &str = "theater/source:*";
+/// The three reads of a linked title, judged on the key alone.
+pub const LINK_READS: &str = "theater/link-read:root";
 /// The reads a share link's holder makes.
 pub const LINKS: &str = "theater/link:*";
 /// A video or a subtitle filed by a path on this machine.
@@ -48,6 +50,10 @@ async fn judged(app: &App, key: &str, request: &Parts) -> Result<(), ApiError> {
     (VIEWER, HEALTH, None)
   } else if reading && path.starts_with("/shares/") {
     (VIEWER, LINKS, None)
+  } else if path.starts_with("/links/") {
+    // The reader is named, and the key neither acts for them nor shares the line with them.
+    person(&request.headers)?;
+    (VIEWER, LINK_READS, None)
   } else if path.starts_with("/project-source/") {
     (VIEWER, SOURCES, Some(person(&request.headers)?))
   } else {

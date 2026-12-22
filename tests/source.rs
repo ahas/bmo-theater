@@ -1,4 +1,4 @@
-//! The theater as a project's source (`docs/api.md`, 「As a project's source」): the three reads answer the reader
+//! The theater as a project's source (`docs/api.md`, 「Linked titles」): the three reads answer the reader
 //! the service-token call names in `Owner-Key`, judged as that reader's own console call, and a title holds no text.
 
 use reqwest::Method;

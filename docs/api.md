@@ -25,19 +25,20 @@ key>`, one of three:
   signed-in reader carries; the theater's own routes read no role, and a role is never grounds for anything.
 
 - **A unit's own key**, any other bearer, which the account service answers for (`POST /callers/check`) on the
-  relations the unit declares (`relations.toml`). The route's class is judged before the route: the share reads
-  need `viewer` on `theater/link:*` and name no person; `/health` needs `viewer` on `theater/health:root`; the
-  three project-source reads need `viewer` on `theater/source:*`; every other route needs `viewer` for a `GET`
-  or `HEAD` and `editor` for anything else on `theater/screen:*`. All but the share reads and the health name the
-  account in `Owner-Key`, and the check is asked twice, both holding: the unit's own line on the object, and, for
-  the person, that the unit acts for them (`act_for` on `theater/user:<id>`) and they hold it. A path is filed
-  by a key only where both hold `editor` on `theater/filing:path`, asked the same way. A key the account service
-  does not know, one holding less, and a call naming no account id where one is needed are 403 `forbidden`; a
-  check it does not answer is 502 `access-unchecked`. The console's key, the one holding `editor` on
-  `theater/console:root`, is taken by the console face as its credential is. What the account reaches is judged
-  as for any caller. The unit's lines are declared to the account service (`PUT /relations/designed`) under its
-  own key, the data root's `env/identity/theater.token`, each time it starts, asked again while the account
-  service does not answer.
+  relations the unit declares (`relations.toml`). The route's class is judged before the route: the share reads need
+  `viewer` on `theater/link:*` and name no person; `/health` needs `viewer` on `theater/health:root`; the three
+  `/links` reads need `viewer` on `theater/link-read:root`, asked of the key alone, the reader named in `Owner-Key`;
+  the three project-source reads need `viewer` on `theater/source:*`; every other route needs `viewer` for a `GET`
+  or `HEAD` and `editor` for anything else on `theater/screen:*`. All but the share reads, the health and `/links`
+  name the account in `Owner-Key`, and the check is asked twice, both holding: the unit's own line on the object,
+  and, for the person, that the unit acts for them (`act_for` on `theater/user:<id>`) and they hold it. A path is
+  filed by a key only where both hold `editor` on `theater/filing:path`, asked the same way. A key the account
+  service does not know, one holding less, and a call naming no account id where one is needed are 403 `forbidden`;
+  a check it does not answer is 502 `access-unchecked`. The console's key, the one holding `editor` on
+  `theater/console:root`, is taken by the console face as its credential is. What the account reaches is judged as
+  for any caller. The unit's lines are declared to the account service (`PUT /relations/designed`) under its own
+  key, the data root's `env/identity/theater.token`, each time it starts, asked again while the account service does
+  not answer.
 
 A missing token is 401 `unauthorized`; an empty token in the settings lets no caller in by it.
 **A share token is never a bearer.** It is carried in the path of the share reads, which the console relays
@@ -387,19 +388,19 @@ a reader naming no account is 422 `no-account`. The service keeps the events sin
 last 1000, numbered upward from its start's moment in milliseconds times 1000; a resume from before them is
 410 `gone`. A comment line keeps the stream open every fifteen seconds.
 
-## As a project's source
+## Linked titles
 
-The theater answers bmo-project's source contract (bmo-project's `docs/api.md`, 「The source contract」), so a
-project links a title. The three reads stand under `/project-source`, each taking the service token or a unit's key and the reader's
-account in `Owner-Key`, and each judged as that reader's own console call would be: the titles the account
-service names the reader a viewer of, and nothing else. A console call is refused 403. A
-title's reference is its id as text, and its one kind is `title`.
+The theater attaches as bmo-app-sdk's `docs/attach.md` states: it offers the one kind `title` and answers the
+three reads under `/links`, each taking the service token or a unit's key and the reader's account in
+`Owner-Key`, and each judged as that reader's own console call would be: the titles the account service names
+the reader a viewer of, and nothing else. A console call is refused 403. A title's reference is its id as text.
+The same reads also stand under `/project-source`, for bmo-project's source contract.
 
 | Method | Path | Does |
 |---|---|---|
-| GET | `/project-source/find?kind=&q=&limit=` | The reader's titles whose names hold `q`, in any letter case, the newest made first — `items`, each `ref`, `title` and `summary`; at most 50, 20 where no limit is given |
-| POST | `/project-source/resolve` | For `refs`, each `ref` with `state`: `ok` with `title`, `icon`, `summary`, `changedAt` and `path`, the title's page; or `refused` where the reader reads no title of that id, so another's is not told |
-| GET | `/project-source/read?ref=` | 422 `no-text` for a title the reader reads, which holds videos and no text; 404 `not-found` for one they do not |
+| GET | `/links/find?kind=&q=&limit=` | The reader's titles whose names hold `q`, in any letter case, the newest made first — `items`, each `ref`, `title` and `summary`; at most 50, 20 where no limit is given |
+| POST | `/links/resolve` | For `refs`, each `ref` with `state`: `ok` with `title`, `icon`, `summary`, `changedAt` and `path`, the title's page; or `refused` where the reader reads no title of that id, so another's is not told |
+| GET | `/links/read?ref=` | 422 `no-text` for a title the reader reads, which holds videos and no text; 404 `not-found` for one they do not |
 
 ## Console
 
@@ -485,10 +486,10 @@ journal says once for each address; where no key stands the token alone is sent.
 
 - **The account service** (bmo-web), its address and token `WEB_ADDRESS` and `WEB_TOKEN` of the process's
   environment, else of the data root's `env/web.env`, the start stopping with the missing name where either stands
-  in neither: `POST /relations/check` and `/relations/checks` to judge
-  a call, `POST /callers/check` to judge a unit's key, `PUT` and `DELETE /relations` to write and take back an
-  owner, a grant or a share link's relation, `PUT /relations/designed` to declare its own, and `GET /users/{id}/unit`
-  for the company an account stands in.
+  in neither: `POST /relations/check` and `/relations/checks` to judge a call, `POST /callers/check` to judge a
+  unit's key, `PUT` and `DELETE /relations` to write and take back an owner, a grant or a share link's relation,
+  `PUT /relations/designed` to declare its own, `PUT /attachments` to state at each start what it offers to be
+  linked (bmo-app-sdk's `docs/attach.md`), and `GET /users/{id}/unit` for the company an account stands in.
 - **The agency** (`[agency] address`, `[agency] token`, else `AGENCY_ADDRESS` and `AGENCY_TOKEN` of the data
   root's `env/theater-agency.env`, which the theater's install writes): `GET /person-ground/{account}`, the folders
   that are an account's own, which a library's folder and a file filed by path must stand inside.
@@ -518,7 +519,7 @@ these, each answered 422:
 | Code | When |
 |---|---|
 | `no-account` | a member route, a list or a position on a call that names no account |
-| `no-text` | a project source read of a title, which holds videos and no text |
+| `no-text` | a linked read of a title, which holds videos and no text |
 | `not-a-folder` | a library's path that is not an absolute folder the service reads, or one inside its file root |
 | `not-a-video` | a filed file whose extension is no video's or in which ffprobe finds no video |
 | `not-a-file` | a path given to file or to add that is not an absolute file the service reads |

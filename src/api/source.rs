@@ -1,6 +1,7 @@
-//! The theater as a project's source (`docs/api.md`, 「As a project's source」): the three reads bmo-project's
-//! source contract asks, each for the reader the call under the service token or a unit's key names in
-//! `Owner-Key`, judged as that reader's own console call would be: the titles the account service names the reader a viewer of.
+//! The titles another unit links (`docs/api.md`, 「Linked titles」): the three reads of bmo-app-sdk's attach
+//! contract, which also stand under the project source's base, each for the reader the call under the service
+//! token or a unit's key names in `Owner-Key`, judged as that reader's own console call would be: the titles the
+//! account service names the reader a viewer of.
 
 use axum::extract::rejection::QueryRejection;
 use axum::extract::{Query, State};
@@ -16,8 +17,10 @@ use crate::error::ApiError;
 use crate::store::{self, TITLE, title_of};
 use crate::wire::Title;
 
-/// The one kind of thing the theater lets a project link.
-const KIND: &str = "title";
+/// The one kind of thing the theater lets another unit link.
+pub const KIND: &str = "title";
+/// The icon a linked title stands by.
+pub const ICON: &str = "i-material-symbols-movie-outline";
 /// The most a find answers.
 const FIND_MOST: i64 = 50;
 
@@ -25,7 +28,7 @@ const FIND_MOST: i64 = 50;
 /// console call would be.
 fn reader(app: &crate::app::App, headers: &HeaderMap) -> Answer<Caller> {
   if credential(&app.settings, headers)? == Credential::Console {
-    return Err(ApiError::forbidden("A project source read takes the service token or a unit's key."));
+    return Err(ApiError::forbidden("A linked read takes the service token or a unit's key."));
   }
   let key = header_text(headers, "owner-key")
     .filter(|key| key.chars().count() <= crate::caller::LONGEST_KEY)
@@ -50,7 +53,7 @@ pub struct FindQuery {
   limit: Option<i64>,
 }
 
-/// `GET /project-source/find`: the reader's titles whose names hold the words, the newest first.
+/// `GET /links/find`: the reader's titles whose names hold the words, the newest first.
 pub async fn find(
   State(app): Shared,
   headers: HeaderMap,
@@ -96,7 +99,7 @@ pub struct Resolving {
   refs: Vec<String>,
 }
 
-/// `POST /project-source/resolve`: each title as the reader reads it, or `refused` where the reader reads none
+/// `POST /links/resolve`: each title as the reader reads it, or `refused` where the reader reads none
 /// of that id, so a title of another's realm is not told.
 pub async fn resolve(
   State(app): Shared,
@@ -119,7 +122,7 @@ pub async fn resolve(
         "ref": reference,
         "state": "ok",
         "title": title.name,
-        "icon": "i-material-symbols-movie-outline",
+        "icon": ICON,
         "summary": summary(&title),
         "changedAt": title.changed_at,
         "path": format!("/theater/titles/{}", title.id),
@@ -136,7 +139,7 @@ pub struct ReadQuery {
   reference: String,
 }
 
-/// `GET /project-source/read`: a title holds videos, no text: 422 `no-text` for one the reader reads.
+/// `GET /links/read`: a title holds videos, no text: 422 `no-text` for one the reader reads.
 pub async fn read(
   State(app): Shared,
   headers: HeaderMap,

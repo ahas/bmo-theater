@@ -5,6 +5,7 @@
 pub mod agency;
 pub mod api;
 pub mod app;
+pub mod attach;
 pub mod burns;
 pub mod caller;
 pub mod callers;
@@ -97,7 +98,8 @@ pub async fn serve_on(
   }
   tokio::spawn(scan::read_poster_sizes(std::sync::Arc::clone(&app)));
   tokio::spawn(owners::write_missing(std::sync::Arc::clone(&app)));
-  tokio::spawn(declared::keep_declared(std::sync::Arc::clone(&app), declared::PAUSE));
+  let listening = listener.local_addr().map_err(|why| format!("the listener has no address: {why}"))?;
+  tokio::spawn(declared::keep_declared(std::sync::Arc::clone(&app), listening, declared::PAUSE));
   let stopping = std::sync::Arc::clone(&app);
   // Both roads answer this router: the address configured, and the machine's socket beside its port.
   bmo_app_transport::serving(listener, api::router(app))

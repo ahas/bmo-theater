@@ -71,6 +71,9 @@ fn screens() -> Router<Arc<App>> {
       get(libraries::read).patch(libraries::change).delete(libraries::delete),
     )
     .route("/libraries/{libraryId}/scans", get(libraries::scans).post(libraries::scan))
+    .route("/links/find", get(source::find))
+    .route("/links/resolve", axum::routing::post(source::resolve))
+    .route("/links/read", get(source::read))
     .route("/project-source/find", get(source::find))
     .route("/project-source/resolve", axum::routing::post(source::resolve))
     .route("/project-source/read", get(source::read))

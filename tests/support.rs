@@ -185,9 +185,11 @@ pub const KEY_AGENCY: &str = "key-agency";
 pub const KEY_PROJECT: &str = "key-project";
 pub const KEY_TESTBED: &str = "key-testbed";
 pub const KEY_ACTING: &str = "key-acting";
+/// A unit the account service knows and the theater's design names in no line.
+pub const KEY_OTHER: &str = "key-other";
 
 fn unit_of(key: &str) -> Option<&'static str> {
-  [KEY_WEB, KEY_AGENCY, KEY_PROJECT, KEY_TESTBED, KEY_ACTING]
+  [KEY_WEB, KEY_AGENCY, KEY_PROJECT, KEY_TESTBED, KEY_ACTING, KEY_OTHER]
     .into_iter()
     .find(|known| *known == key)
     .and_then(|known| known.strip_prefix("key-"))
@@ -198,7 +200,9 @@ fn designed(subject: &str, relation: &str, object: &str) -> bool {
   let acting = subject == "service:acting" && relation == "act_for" && object.starts_with("theater/user:");
   acting
     || bmo_theater::declared::lines().unwrap().iter().any(|line| {
-      (line.subject == subject || (line.subject == "user:*" && subject.starts_with("user:")))
+      (line.subject == subject
+        || (line.subject == "user:*" && subject.starts_with("user:"))
+        || (line.subject == "service:*" && subject.starts_with("service:") && relation != "act_for"))
         && Directory::granting(relation)
           .iter()
           .chain([&relation])

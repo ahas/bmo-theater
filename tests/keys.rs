@@ -7,7 +7,8 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
 use crate::support::{
-  CONSOLE, KEY_ACTING, KEY_AGENCY, KEY_PROJECT, KEY_TESTBED, KEY_WEB, MEMBER_A, Service, TOKEN, ids,
+  CONSOLE, KEY_ACTING, KEY_AGENCY, KEY_OTHER, KEY_PROJECT, KEY_TESTBED, KEY_WEB, MEMBER_A, MEMBER_B,
+  Service, TOKEN, ids,
 };
 
 const KEY_UNKNOWN: &str = "key-unknown";
@@ -64,6 +65,51 @@ async fn a_key_with_no_line_on_a_route_or_no_account_named_is_refused() {
   assert_eq!(asked(&service, "/project-source/find", KEY_AGENCY, &person).await.0, 403);
   assert_eq!(asked(&service, "/project-source/find", KEY_PROJECT, &[]).await.0, 403);
   assert_eq!(asked(&service, "/project-source/find", CONSOLE, &person).await.0, 403);
+  service.stop().await;
+}
+
+#[tokio::test]
+async fn a_unit_no_line_names_reads_the_named_readers_linked_titles_and_nothing_else() {
+  let service = Service::start().await;
+  let title = service.seed_title("mine", MEMBER_A, "Own").await.to_string();
+  let kind = bmo_theater::attach::offer().unwrap().links[0].kind.clone();
+  let find = format!("/links/find?kind={kind}&q=own");
+  let read = format!("/links/read?ref={title}");
+  let resolved = |reader: &'static str| {
+    let body = json!({ "refs": [title] });
+    let service = &service;
+    async move {
+      let person = [("Owner-Key", reader)];
+      service
+        .ask(Method::POST, "/links/resolve", Some(KEY_OTHER), &person, Some(body))
+        .await
+        .1
+    }
+  };
+
+  for (reader, refs, state, status) in
+    [(MEMBER_A, vec![title.as_str()], "ok", 422), (MEMBER_B, vec![], "refused", 404)]
+  {
+    let person = [("Owner-Key", reader)];
+    let (_, found) = asked(&service, &find, KEY_OTHER, &person).await;
+    let listed: Vec<&str> = found["items"]
+      .as_array()
+      .unwrap()
+      .iter()
+      .filter_map(|item| item["ref"].as_str())
+      .collect();
+    assert_eq!(listed, refs, "{reader}: {found}");
+    assert_eq!(resolved(reader).await["items"][0]["state"], state, "{reader}");
+    assert_eq!(asked(&service, &read, KEY_OTHER, &person).await.0, status, "{reader}");
+  }
+
+  assert_eq!(asked(&service, &find, KEY_UNKNOWN, &[("Owner-Key", MEMBER_A)]).await.0, 403);
+  for headers in [&[][..], &[("Owner-Key", "someone")]] {
+    assert_eq!(asked(&service, &find, KEY_OTHER, headers).await.0, 403, "{headers:?}");
+  }
+  for path in ["/titles", "/project-source/find", "/health", "/shares/some-token"] {
+    assert_eq!(asked(&service, path, KEY_OTHER, &[("Owner-Key", MEMBER_A)]).await.0, 403, "{path}");
+  }
   service.stop().await;
 }
 
