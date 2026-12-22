@@ -1,6 +1,5 @@
-# The workspace: the theater service's own package at the root, which also holds the checks that span the
-# repository in `tests/`, and the tool it places on the tool host under `tools/theater`. The console bundle
-# under `client/` is a project of its own.
+# The workspace: the theater service's own package at the root, and the tool it places on the tool host under
+# `tools/theater`. The console bundle under `client/` is a project of its own.
 [workspace]
 members = ["tools/theater"]
 resolver = "3"
@@ -25,7 +24,6 @@ futures-util = "0.3.34"
 rand = "0.9.2"
 regex = "1.13.1"
 reqwest = { version = "0.13.5", features = ["json", "query", "stream"] }
-rust-ini = "0.21"
 schemars = "1.2.3"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
@@ -90,9 +88,7 @@ sqlx.workspace = true
 tokio.workspace = true
 
 [dev-dependencies]
-# The service's unit file, read in its INI shape by the repository's checks.
-rust-ini.workspace = true
-# The testbed's declaration and the tool's manifest, read by the repository's checks.
+# The tool's manifest, read by the test of the OpenAPI document.
 toml.workspace = true
 
 [[test]]

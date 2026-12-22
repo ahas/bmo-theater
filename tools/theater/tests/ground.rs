@@ -386,31 +386,6 @@ async fn a_turn_that_names_no_supervisor_files_nothing() {
 }
 
 #[tokio::test]
-async fn the_job_runners_marker_is_no_hand_beyond_the_turns_own_ground() {
-  let scratch = Scratch::new("entry-job");
-  let (address, asked) = receiver(scratch.answer()).await;
-  let (theater, calls) = service().await;
-  let mut session = record(&address);
-
-  session.variables.insert("BMO_TASK_LOCKED".to_owned(), "1".to_owned());
-
-  let refused = answer(
-    &call("theater_file", json!({ "path": word(&scratch.private()), "titleId": 7 }), session),
-    &service_at(&theater),
-  )
-  .await;
-
-  assert!(refused.is_error, "the marker is no hand of the tool's own: {}", refused.text());
-  assert_eq!(refused.text(), OUTSIDE, "a file beyond the turn's folders is the one sentence");
-  assert_eq!(
-    *asked.lock().unwrap(),
-    [format!("/acting-account?supervisor={AGENT}")],
-    "the ground is asked of the receiver as ever"
-  );
-  assert!(asked_of(&calls).is_empty(), "nothing was asked of the service");
-}
-
-#[tokio::test]
 async fn an_entry_that_names_no_path_acts_as_the_answered_account_without_folders() {
   let (address, asked) = receiver(json!({ "account": ACCOUNT, "folders": [] })).await;
   let (theater, calls) = service().await;

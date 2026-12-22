@@ -256,7 +256,7 @@ fn needed(arguments: &Value, name: &str) -> Result<i64, String> {
 }
 
 /// A duration in milliseconds as minutes and seconds.
-pub fn clock(ms: Option<i64>) -> String {
+fn clock(ms: Option<i64>) -> String {
   match ms {
     Some(ms) => format!("{}:{:02}", ms / 60_000, ms / 1000 % 60),
     None => "?".to_owned(),
@@ -264,7 +264,7 @@ pub fn clock(ms: Option<i64>) -> String {
 }
 
 /// One title as one line.
-pub fn title_line(title: &Value) -> String {
+fn title_line(title: &Value) -> String {
   format!(
     "title {} · {} · {} · {} · {} episodes",
     title["id"],
@@ -276,7 +276,7 @@ pub fn title_line(title: &Value) -> String {
 }
 
 /// One episode as one line.
-pub fn episode_line(episode: &Value) -> String {
+fn episode_line(episode: &Value) -> String {
   let numbers = match (episode["season"].as_i64(), episode["number"].as_i64()) {
     (Some(season), Some(number)) => format!("S{season:02}E{number:02} "),
     (None, Some(number)) => format!("E{number:02} "),

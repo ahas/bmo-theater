@@ -20,7 +20,7 @@ ffmpeg で作るごく小さな動画を使ったライブラリの計画・ス�
 パス指定による動画の登録(`scan.rs`、ffmpeg が未インストールの環境ではスキップ)、領域とガード、プレイリストと再生位置
 (`realms.rs`)、タイトル一覧の並び順(`orders.rs`)、続きを見ると次のエピソード(`watching.rs`)、作品の名前変更・移動・
 削除(`work.rs`)、共有リンク(`shares.rs`)、権限付与(`grants.rs`)、コンソール画面(`console.rs`)、OpenAPI
-ドキュメント(`openapi.rs`)、リポジトリ自身のチェック(`repository.rs`)。ツールのクレートは、theater サービスの
+ドキュメント(`openapi.rs`)。ツールのクレートは、theater サービスの
 スタンドインを相手にする独自のハーネス `tools/theater/tests/main.rs` を持ちます。コンソールバンドルのテストは
 `client/tests/` にあり、Bun 製のサービスのスタンドインを相手に `bun run check` で実行されます。
 

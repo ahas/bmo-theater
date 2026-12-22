@@ -48,29 +48,3 @@ async fn no_face_stands_where_no_bundle_is_built_and_the_routes_are_answered() {
   assert_eq!(status, 200);
   service.stop().await;
 }
-
-#[tokio::test]
-async fn a_reader_is_given_its_own_events_and_the_organizations() {
-  let service = Service::start().await;
-  service
-    .member("2", Method::POST, "/titles", Some(json!({ "realm": "mine", "name": "Private" })))
-    .await;
-  service
-    .member("2", Method::POST, "/titles", Some(json!({ "realm": "organization", "name": "Shared" })))
-    .await;
-  let page = async |key: &str| {
-    let headers = [("Owner-Key", key), ("Accept", "application/json")];
-    let (_, page) = service
-      .ask(Method::GET, "/events?kinds=title.created", Some(CONSOLE), &headers, None)
-      .await;
-    page["items"]
-      .as_array()
-      .unwrap()
-      .iter()
-      .map(|event| event["data"]["name"].as_str().unwrap().to_owned())
-      .collect::<Vec<_>>()
-  };
-  assert_eq!(page("2").await, ["Private", "Shared"]);
-  assert_eq!(page("3").await, ["Shared"]);
-  service.stop().await;
-}

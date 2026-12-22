@@ -16,8 +16,8 @@ PostgreSQL 数据库和自己的文件根目录。覆盖内容包括:从文件�
 Range 响应(`range.rs`)、进度与下一集(`progress.rs`)、用 ffmpeg 生成的极小视频对媒体库进行规划、扫描、流式传输、
 重新扫描和烧录,以及通过上传和路径归档视频(`scan.rs`,未安装 ffmpeg 时跳过)、领域与访问守卫、播放列表与观看位置
 (`realms.rs`)、作品列表的排序方式(`orders.rs`)、继续观看与接下来播放(`watching.rs`)、作品的重命名、移动与删除
-(`work.rs`)、分享链接(`shares.rs`)、授权(`grants.rs`)、控制台界面(`console.rs`)、OpenAPI 文档(`openapi.rs`),
-以及仓库自身的检查(`repository.rs`)。工具的 crate 有自己的 harness `tools/theater/tests/main.rs`,针对一个 theater
+(`work.rs`)、分享链接(`shares.rs`)、授权(`grants.rs`)、控制台界面(`console.rs`)、OpenAPI 文档(`openapi.rs`)。
+工具的 crate 有自己的 harness `tools/theater/tests/main.rs`,针对一个 theater
 服务的替身运行。控制台包的测试位于 `client/tests/`,由 `bun run check` 针对用 Bun 实现的服务替身运行。
 
 ## 目录结构

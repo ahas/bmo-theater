@@ -20,8 +20,8 @@ episode (`progress.rs`), a library planned, scanned, streamed, rescanned and bur
 and a video filed by upload and by path (`scan.rs`, skipped where ffmpeg is not installed), the realms, the
 guard, playlists and positions (`realms.rs`), the orders a list of titles takes (`orders.rs`), continue watching and
 next up (`watching.rs`), a work renamed, moved and deleted (`work.rs`), share links (`shares.rs`), grants
-(`grants.rs`), the console face (`console.rs`), the OpenAPI document (`openapi.rs`) and the repository's own checks
-(`repository.rs`). The tool's crate carries its own harness, `tools/theater/tests/main.rs`, against a stand-in
+(`grants.rs`), the console face (`console.rs`) and the OpenAPI document (`openapi.rs`).
+The tool's crate carries its own harness, `tools/theater/tests/main.rs`, against a stand-in
 theater service. The console bundle's tests stand in `client/tests/`, run by `bun run check` against a Bun
 stand-in of the service.
 

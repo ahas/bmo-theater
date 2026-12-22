@@ -19,7 +19,7 @@
 자막을 입히는 과정과 업로드 및 경로로 동영상을 등록하는 과정(`scan.rs`, ffmpeg가 설치되지 않은 곳에서는 건너뜀),
 영역과 접근 가드, 재생 목록과 위치(`realms.rs`), 타이틀 목록의 정렬 순서(`orders.rs`), 이어 보기와 다음
 에피소드(`watching.rs`), 작품의 이름 변경·이동·삭제(`work.rs`), 공유 링크(`shares.rs`), 권한 부여(`grants.rs`), 콘솔
-화면(`console.rs`), OpenAPI 문서(`openapi.rs`), 저장소 자체 검사(`repository.rs`). 도구의 크레이트는 대역 theater
+화면(`console.rs`), OpenAPI 문서(`openapi.rs`). 도구의 크레이트는 대역 theater
 서비스를 상대로 하는 자체 하네스 `tools/theater/tests/main.rs`를 가집니다. 콘솔 번들의 테스트는 `client/tests/`에 있으며,
 Bun으로 만든 대역 서비스를 상대로 `bun run check`가 실행합니다.
 

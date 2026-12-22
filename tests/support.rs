@@ -100,6 +100,10 @@ pub async fn blank() -> (String, PgPool) {
   let database = format!("bmo_rs_copy_{}_{}", std::process::id(), COUNT.fetch_add(1, Ordering::Relaxed));
   let mut admin = admin().await;
   admin
+    .execute(format!("DROP DATABASE IF EXISTS \"{database}\" WITH (FORCE)").as_str())
+    .await
+    .unwrap();
+  admin
     .execute(format!("CREATE DATABASE \"{database}\" TEMPLATE template0 ENCODING 'UTF8'").as_str())
     .await
     .unwrap();
@@ -516,17 +520,7 @@ impl Service {
   /// The service started as `start_with` starts it, its settings changed by `tune` before it starts.
   pub async fn start_tuned(bundle: Option<Value>, tune: impl FnOnce(&mut Settings)) -> Self {
     let folder = scratch();
-    let database = format!("bmo_rs_copy_{}_{}", std::process::id(), COUNT.fetch_add(1, Ordering::Relaxed));
-    let mut admin = admin().await;
-    admin
-      .execute(format!("DROP DATABASE IF EXISTS \"{database}\" WITH (FORCE)").as_str())
-      .await
-      .unwrap();
-    admin
-      .execute(format!("CREATE DATABASE \"{database}\" TEMPLATE template0 ENCODING 'UTF8'").as_str())
-      .await
-      .unwrap();
-    admin.close().await.unwrap();
+    let (database, pool) = blank().await;
     if let Some(words) = bundle {
       let dist = folder.join("bundle");
       std::fs::create_dir_all(&dist).unwrap();
@@ -566,7 +560,6 @@ impl Service {
     settings.server.data_root = folder.clone();
     tune(&mut settings);
     let (address, stop, ended) = run(settings.clone());
-    let pool = PgPool::connect(&address_of(&database)).await.unwrap();
     let service = Self {
       address,
       folder,
@@ -628,11 +621,7 @@ impl Service {
   /// Stops the service, and drops its database.
   pub async fn stop(mut self) {
     self.halt().await;
-    self.pool.close().await;
-    let mut admin = admin().await;
-    let _ = admin
-      .execute(format!("DROP DATABASE IF EXISTS \"{}\" WITH (FORCE)", self.database).as_str())
-      .await;
+    dropped(&self.database, self.pool.clone()).await;
     let _ = std::fs::remove_dir_all(&self.folder);
   }
 

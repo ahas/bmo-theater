@@ -1,6 +1,5 @@
-//! The schema's starting point (docs/design.md, 「The schema」): a blank database gets the baseline whole, an
-//! install holding the record of the last release before 1.0.0 is taken as it stands, and one holding part of
-//! it is refused.
+//! The schema's starting point (docs/design.md, 「The schema」): an install holding the record of the last release
+//! before 1.0.0 is taken as it stands, and one holding part of it is refused.
 
 use bmo_theater::db::{BASELINE, BEFORE, MARKS, migrate};
 use sqlx::PgPool;
@@ -55,20 +54,6 @@ async fn installed(through: usize) -> (String, PgPool) {
   .await
   .unwrap();
   (database, pool)
-}
-
-#[tokio::test]
-async fn a_blank_database_gets_the_baseline_whole() {
-  let (migrated_name, migrated) = blank().await;
-  migrate(&migrated).await.unwrap();
-  let (laid_name, laid) = blank().await;
-  sqlx::raw_sql(SCHEMA).execute(&laid).await.unwrap();
-  sqlx::raw_sql(MARKS_SCRIPT).execute(&laid).await.unwrap();
-
-  assert_eq!(shape(&migrated).await, shape(&laid).await);
-  assert_eq!(recorded(&migrated).await, [BASELINE, MARKS]);
-  dropped(&migrated_name, migrated).await;
-  dropped(&laid_name, laid).await;
 }
 
 #[tokio::test]

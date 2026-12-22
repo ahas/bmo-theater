@@ -1,6 +1,6 @@
 //! The two realms: an account's own titles and playlists read by it alone, the organization's by every account of
 //! its company and changed by those the account service names its editors; the service token naming its account;
-//! and the guard.
+//! the events each reader is given; and the guard.
 
 use reqwest::Method;
 use serde_json::json;
@@ -394,5 +394,31 @@ async fn a_title_whose_stored_labels_do_not_read_is_refused_not_read_as_none() {
   assert_eq!((status, refused["code"].as_str()), (500, Some("failed")), "{refused}");
   let said = refused["error"].as_str().unwrap_or_default();
   assert!(said.contains("the title labels") && said.contains("not json"), "{said}");
+  service.stop().await;
+}
+
+#[tokio::test]
+async fn a_reader_is_given_its_own_events_and_the_organizations() {
+  let service = Service::start().await;
+  service
+    .member("2", Method::POST, "/titles", Some(json!({ "realm": "mine", "name": "Private" })))
+    .await;
+  service
+    .member("2", Method::POST, "/titles", Some(json!({ "realm": "organization", "name": "Shared" })))
+    .await;
+  let page = async |key: &str| {
+    let headers = [("Owner-Key", key), ("Accept", "application/json")];
+    let (_, page) = service
+      .ask(Method::GET, "/events?kinds=title.created", Some(CONSOLE), &headers, None)
+      .await;
+    page["items"]
+      .as_array()
+      .unwrap()
+      .iter()
+      .map(|event| event["data"]["name"].as_str().unwrap().to_owned())
+      .collect::<Vec<_>>()
+  };
+  assert_eq!(page("2").await, ["Private", "Shared"]);
+  assert_eq!(page("3").await, ["Shared"]);
   service.stop().await;
 }

@@ -152,18 +152,22 @@ async fn a_playlist_link_opens_its_episodes_and_an_ended_one_is_gone() {
     .member(MEMBER_A, Method::POST, "/shares", Some(json!({ "episodeId": first, "expiresAt": 1 })))
     .await;
   assert_eq!((status, refused["code"].as_str()), (400, Some("bad-request")));
-  let soon = bmo_theater::wire::now_ms() + 300;
+  let later = bmo_theater::wire::now_ms() + 3_600_000;
   let (status, short) = service
     .member(
       MEMBER_A,
       Method::POST,
       "/shares",
-      Some(json!({ "episodeId": first, "expiresAt": soon })),
+      Some(json!({ "episodeId": first, "expiresAt": later })),
     )
     .await;
   assert_eq!(status, 201);
   let short = short["token"].as_str().unwrap().to_owned();
-  tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+  sqlx::query("UPDATE shares SET expires_at = 1 WHERE token = $1")
+    .bind(&short)
+    .execute(&service.pool)
+    .await
+    .unwrap();
   assert_eq!(service.shared(&format!("/shares/{short}"), &[]).await.status().as_u16(), 410);
   assert_eq!(service.shared(&format!("/shares/{short}"), &[]).await.status().as_u16(), 404);
   service.stop().await;

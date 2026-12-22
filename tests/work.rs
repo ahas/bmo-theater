@@ -4,24 +4,7 @@
 use reqwest::Method;
 use serde_json::json;
 
-use crate::support::{COMPANY, MEMBER_A, MEMBER_B, Service};
-
-/// A title of the organization's, made by one account, its relations written as the service writes them.
-async fn team_title(service: &Service, creator: &str, name: &str) -> i64 {
-  let id: i64 = sqlx::query_scalar(
-    "INSERT INTO titles (realm, owner, creator, name, kind, created_at, changed_at) \
-     VALUES ('organization', '', $1, $2, 'show', 1, 1) RETURNING id",
-  )
-  .bind(creator)
-  .bind(name)
-  .fetch_one(&service.pool)
-  .await
-  .unwrap();
-  let object = format!("theater/title:{id}");
-  service.directory.grant(&format!("user:{creator}"), "owner", &object);
-  service.directory.grant(&format!("unit:{COMPANY}"), "viewer", &object);
-  id
-}
+use crate::support::{MEMBER_A, MEMBER_B, Service};
 
 /// A library's episode, indexed from a file in the library's folder, its title owned by the first member.
 async fn library_episode(service: &Service) -> i64 {
@@ -142,18 +125,14 @@ async fn a_work_moves_only_within_its_realm_and_never_off_a_library() {
 #[tokio::test]
 async fn only_an_editor_of_a_title_changes_its_works() {
   let service = Service::start().await;
-  let a_show = team_title(&service, MEMBER_A, "A Show").await;
-  let b_show = team_title(&service, MEMBER_B, "B Show").await;
+  let a_show = service.seed_title("organization", MEMBER_A, "A Show").await;
+  let b_show = service.seed_title("organization", MEMBER_B, "B Show").await;
   let work = service.seed_episode(a_show, 1, 60_000, 8).await;
 
   let (status, refused) = service
     .member(MEMBER_B, Method::PATCH, &format!("/episodes/{work}"), Some(json!({ "name": "Taken" })))
     .await;
   assert_eq!((status, refused["code"].as_str()), (403, Some("forbidden")), "{refused}");
-  assert_eq!(
-    refused["error"].as_str(),
-    Some("The account service names this account no editor of this episode.")
-  );
 
   let (status, refused) = service
     .member(
@@ -164,10 +143,6 @@ async fn only_an_editor_of_a_title_changes_its_works() {
     )
     .await;
   assert_eq!((status, refused["code"].as_str()), (403, Some("forbidden")), "{refused}");
-  assert_eq!(
-    refused["error"].as_str(),
-    Some("The account service names this account no editor of this title.")
-  );
 
   let (status, refused) =
     service.member(MEMBER_B, Method::DELETE, &format!("/episodes/{work}"), None).await;

@@ -15,7 +15,7 @@ use crate::support::{COMPANY, MEMBER_A, MEMBER_B, Service, scratch};
 const GONE: &str = "9";
 
 #[tokio::test]
-async fn a_member_route_is_refused_while_the_account_service_does_not_answer() {
+async fn a_member_route_is_refused_while_the_account_service_does_not_answer_or_answers_no_json() {
   let service = Service::start().await;
   let title = service.seed_title("mine", MEMBER_A, "Own").await;
   service.directory.set_down(true);
@@ -30,13 +30,17 @@ async fn a_member_route_is_refused_while_the_account_service_does_not_answer() {
   let (_, titles) = service.service(Method::GET, "/health", None).await;
   assert_eq!(titles["ready"], true, "the service itself stands");
   service.directory.set_down(false);
+  service.directory.set_garbled(true);
+  let (status, refused) = service.member(MEMBER_A, Method::GET, &format!("/titles/{title}"), None).await;
+  assert_eq!((status, refused["code"].as_str()), (502, Some("access-unchecked")), "{refused}");
+  service.directory.set_garbled(false);
   let (_, titles) = service.member(MEMBER_A, Method::GET, "/titles", None).await;
   assert_eq!(titles["items"].as_array().map(Vec::len), Some(1), "a title refused unmade left no row");
   service.stop().await;
 }
 
 #[tokio::test]
-async fn a_folder_or_a_file_is_refused_while_the_agency_does_not_answer() {
+async fn a_folder_or_a_file_is_refused_while_the_agency_does_not_answer_or_answers_no_json() {
   let service = Service::start().await;
   let home = scratch();
   let file = home.join("filed.mp4");
@@ -63,6 +67,18 @@ async fn a_folder_or_a_file_is_refused_while_the_agency_does_not_answer() {
     )
     .await;
   assert_eq!((status, refused["code"].as_str()), (502, Some("access-unchecked")), "{refused}");
+  service.directory.set_agency_down(false);
+  service.directory.set_garbled(true);
+  let (status, refused) = service
+    .member(
+      MEMBER_A,
+      Method::POST,
+      "/libraries",
+      Some(json!({ "path": home.to_string_lossy(), "realm": "mine" })),
+    )
+    .await;
+  assert_ne!(status, 201, "{refused}");
+  assert_eq!(refused["code"].as_str(), Some("access-unchecked"), "{refused}");
   service.stop().await;
   let _ = std::fs::remove_dir_all(home);
 }
@@ -257,36 +273,6 @@ async fn the_start_writes_the_relations_rows_made_before_carry() {
     .unwrap();
   assert!(!marked, "and its row is asked again at the next start");
   service.stop().await;
-}
-
-#[tokio::test]
-async fn a_success_the_account_service_answers_in_no_json_is_refused_unchecked() {
-  let service = Service::start().await;
-  let title = service.seed_title("mine", MEMBER_A, "Own").await;
-  service.directory.set_garbled(true);
-  let (status, refused) = service.member(MEMBER_A, Method::GET, &format!("/titles/{title}"), None).await;
-  assert_eq!((status, refused["code"].as_str()), (502, Some("access-unchecked")), "{refused}");
-  service.stop().await;
-}
-
-#[tokio::test]
-async fn a_success_the_agency_answers_in_no_json_is_refused_unchecked() {
-  let service = Service::start().await;
-  let home = scratch();
-  service.directory.ground(MEMBER_A, vec![home.clone()]);
-  service.directory.set_garbled(true);
-  let (status, refused) = service
-    .member(
-      MEMBER_A,
-      Method::POST,
-      "/libraries",
-      Some(json!({ "path": home.to_string_lossy(), "realm": "mine" })),
-    )
-    .await;
-  assert_ne!(status, 201, "{refused}");
-  assert_eq!(refused["code"].as_str(), Some("access-unchecked"), "{refused}");
-  service.stop().await;
-  let _ = std::fs::remove_dir_all(home);
 }
 
 #[test]

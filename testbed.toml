@@ -23,8 +23,9 @@ dir = "tools"
 
 [check]
 # The sweeps that read the tree before anything runs: the README's folder table, the dependencies the manifests
-# name, the letters outside Latin each code file may hold, the build profiles and the shared versions.
-quick = ["layout", "dependencies", "language", "cargo-profile", "shared-versions"]
+# name, the letters outside Latin each code file may hold, the personal data no file may hold, the build
+# profiles and the shared versions.
+quick = ["layout", "dependencies", "language", "personal-data", "cargo-profile", "shared-versions"]
 # The language ledger holds the one file that cannot do without a letter outside Latin: tests/subtitles.rs
 # reads a subtitle back in the encoding its bytes carry, and the legacy Korean encoding carries only Korean.
 # A file the ledger does not name is allowed none, and a settle lowers the ledger to what each file holds now

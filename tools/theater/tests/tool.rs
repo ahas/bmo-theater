@@ -10,7 +10,7 @@ use axum::http::{HeaderMap, Method, StatusCode};
 use axum::response::{IntoResponse, Json, Response};
 use axum::routing::any;
 use serde_json::{Value, json};
-use theater_tool::{DATA_ROOT_VARIABLE, ENTRIES, Handed, Service, Session, answer, episode_line};
+use theater_tool::{DATA_ROOT_VARIABLE, ENTRIES, Handed, Service, Session, answer};
 
 const DIR: &str = env!("CARGO_MANIFEST_DIR");
 /// The folder the stand-in receiver answers as the turn's own, holding the files the filing entries name.
@@ -368,14 +368,6 @@ async fn a_refused_caller_hears_the_service_sentence() {
       refused.text()
     );
   }
-}
-
-#[test]
-fn an_episode_reads_as_one_line() {
-  let line =
-    episode_line(&json!({ "id": 3, "season": 6, "number": 35, "name": "Finale", "durationMs": 661_000,
-    "label": "", "available": true, "position": { "seconds": 30.0, "done": false } }));
-  assert_eq!(line, "episode 3 · S06E35 Finale · 11:01 · watched to 0:30");
 }
 
 #[test]
