@@ -2,11 +2,10 @@ import { episodeTitle, lengthClock } from "./episodes";
 
 import type { Watched } from "./episodes";
 import type { Episode, Title } from "../../shared/types";
+import type { Translate } from "./translate";
 
 // What the screens say to a reader who does not see them: a title card's name, an episode's name with how far
 // the viewer has come, a share of an episode in words.
-
-type Translate = (key: string, params?: Record<string, unknown>) => string;
 
 const KIND_WORDS: Record<Title["kind"], string> = {
   show: "theater.label.kind_show",

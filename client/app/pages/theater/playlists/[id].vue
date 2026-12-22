@@ -29,12 +29,7 @@
           <UButton v-if="nextPath" class="badge-ink ms-auto pointer-coarse:min-h-11" icon="i-material-symbols-play-arrow" :label="$t(progress?.nextSeconds ? 'theater.action.continue' : 'theater.action.play')" :to="nextPath" />
         </div>
 
-        <ContentSkeleton v-if="!playlist || !itemsRead" list-class="flex flex-col" :rows="Math.min(6, Math.max(1, playlist?.episodeIds.length ?? 3))" :label="$t('theater.status.episodes_loading')">
-          <div class="flex items-center gap-3 px-4 py-2">
-            <SkeletonBar class="aspect-video w-20 shrink-0 rounded-md sm:w-36" />
-            <div class="flex flex-1 flex-col gap-1"><SkeletonLine size="base" width="w-2/3" /><SkeletonLine width="w-1/3" /></div>
-          </div>
-        </ContentSkeleton>
+        <EpisodeRowsSkeleton v-if="!playlist || !itemsRead" poster-width="w-20" :rows="Math.min(6, Math.max(1, playlist?.episodeIds.length ?? 3))" />
 
         <p v-else-if="!items.length" class="px-4 pb-4 text-base text-muted">{{ $t("theater.message.playlist_empty") }}</p>
 
@@ -45,7 +40,7 @@
             :episode="item.episode"
             :watched="progress ? watchedOf(progress.items[item.at]) : watchedEpisode(item.episode)"
             :to="{ path: `/theater/watch/${item.episode.id}`, query: { playlist: String(playlistId), at: String(item.at) } }"
-            :poster="item.episode.hasPoster ? theaterAddress(paths.episodePoster(item.episode.id)) : null"
+            :poster="episodePoster(item.episode)"
             compact
             :class="dragging === item.at ? 'opacity-60' : over === item.at ? 'bg-elevated/40' : ''"
             @dragover.prevent="over = item.at"
@@ -94,11 +89,9 @@ import { computed, nextTick, ref, watch } from "vue";
 import { navigateTo, useRoute } from "nuxt/app";
 import { useI18n } from "vue-i18n";
 import ActionGroup from "bmo-ui/app/components/ActionGroup.vue";
-import ContentSkeleton from "bmo-ui/app/components/ContentSkeleton.vue";
 import IconButton from "bmo-ui/app/components/IconButton.vue";
 import MovingList from "bmo-ui/app/components/MovingList.vue";
 import ShareDialog from "bmo-ui/app/components/ShareDialog.vue";
-import SkeletonBar from "bmo-ui/app/components/SkeletonBar.vue";
 import SkeletonLine from "bmo-ui/app/components/SkeletonLine.vue";
 import RollingNumber from "bmo-ui/app/components/RollingNumber.vue";
 import ToolBar from "bmo-ui/app/components/ToolBar.vue";
@@ -107,15 +100,17 @@ import { askQuestion } from "bmo-ui/app/domain/question";
 import { NARROW_QUERY, useNarrow } from "bmo-ui/app/domain/screen";
 
 import EpisodeRow from "../../../components/theater/EpisodeRow.vue";
+import EpisodeRowsSkeleton from "../../../components/theater/EpisodeRowsSkeleton.vue";
 import NameDialog from "../../../components/theater/NameDialog.vue";
 import TheaterFrame from "../../../components/theater/TheaterFrame.vue";
-import { paths } from "../../../domain/api";
 import { watchedEpisode, watchedOf } from "../../../domain/episodes";
 import { itemKeys } from "../../../domain/order";
-import { FIRST_SPAN, SHARE_SPANS, shareRoad } from "../../../domain/share";
+import { FIRST_SPAN, shareRoad } from "../../../domain/share";
 import { refusalWord } from "../../../domain/store";
+import { realmQuery } from "../../../composables/useRealm";
+import { useShareSpans } from "../../../composables/useShareSpans";
 import { useDialogFocus } from "../../../composables/useDialogFocus";
-import { theaterAddress, useTheater } from "../../../composables/useTheater";
+import { episodePoster, useTheater } from "../../../composables/useTheater";
 import { useTheaterEvents } from "../../../composables/useTheaterEvents";
 
 import type { BarAction } from "bmo-ui/app/domain/tabs";
@@ -144,7 +139,7 @@ const actions = computed<BarAction[]>(() => [
   { id: "delete", label: t("theater.action.delete"), icon: "i-material-symbols-delete-outline", disabled: !playlist.value, onSelect: () => void remove() }
 ]);
 const progress = computed(() => store.progressOf("playlist", playlistId.value));
-const backPath = computed(() => ({ path: "/theater/playlists", query: playlist.value?.realm === "organization" ? { realm: "organization" } : {} }));
+const backPath = computed(() => ({ path: "/theater/playlists", query: realmQuery(playlist.value?.realm) }));
 
 // The items in order, each with the key it keeps while the order changes; an episode not read is left out.
 const items = computed<{ key: string; at: number; episode: Episode }[]>(() => {
@@ -174,7 +169,7 @@ const nextPath = computed(() => {
 });
 
 const road = computed(() => shareRoad(store.shareRoad({ playlistId: playlistId.value })));
-const spans = computed(() => SHARE_SPANS.map((span) => ({ value: span.value, label: t(span.label) })));
+const spans = useShareSpans();
 
 watch(playlistId, () => void load(), { immediate: true });
 

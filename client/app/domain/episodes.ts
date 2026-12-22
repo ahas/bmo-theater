@@ -1,4 +1,5 @@
 import type { Episode, Progress, ProgressItem, TitleKind } from "../../shared/types";
+import type { Translate } from "./translate";
 
 // How the screens read a title's episodes: the code a show's episode goes by, its seasons, how far the viewer
 // has come through one, and the episode after another.
@@ -28,8 +29,6 @@ export function episodeTitle(episode: Pick<Episode, "season" | "number" | "name"
 
   return code ? `${code} ${episode.name}` : episode.name;
 }
-
-type Translate = (key: string, params?: Record<string, unknown>) => string;
 
 /**
  * A part of a title's episodes its page shows under one name (`docs/design.md`, 「Playing」 and 「The console」):

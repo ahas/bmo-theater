@@ -6,7 +6,7 @@
     <UPageCard :to="`/theater/titles/${props.title.id}`" variant="ghost" :title="props.title.name" :description="line" :aria-label="name" :ui="CARD_UI">
       <template #header>
         <ArtworkFrame
-          :src="props.title.hasPoster ? theaterAddress(paths.titlePoster(props.title.id)) : null"
+          :src="titlePoster(props.title)"
           :size="posterSize(props.title)"
           :shape="props.shape"
           :icon="KIND_ICONS[props.title.kind]"
@@ -25,10 +25,9 @@ import ArtworkFrame from "bmo-ui/app/components/ArtworkFrame.vue";
 import { countText } from "bmo-ui/app/domain/numbers";
 
 import { kindWord, titleName } from "../../domain/a11y";
-import { paths } from "../../domain/api";
 import { CARD_UI, posterSize } from "../../domain/cards";
 import { KIND_ICONS } from "../../domain/icons";
-import { theaterAddress } from "../../composables/useTheater";
+import { titlePoster } from "../../composables/useTheater";
 
 import type { ArtworkShape } from "bmo-ui/app/domain/artwork";
 import type { Title } from "../../../shared/types";

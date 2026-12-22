@@ -27,8 +27,8 @@
             class="rounded-md"
           >
             <UProgress
-              v-if="watched.fraction > 0 && !watched.done"
-              :model-value="percent(watched.fraction)"
+              v-if="props.watched.fraction > 0 && !props.watched.done"
+              :model-value="percent(props.watched.fraction)"
               size="xs"
               class="absolute inset-x-0 bottom-0"
               :ui="{ base: 'rounded-none bg-black/50', indicator: 'rounded-none' }"
@@ -48,14 +48,14 @@
       <template #description>
         <span class="flex min-w-0 items-center gap-2">
           <UIcon v-if="!props.episode.available" name="i-material-symbols-link-off" class="size-4 shrink-0 text-warning sm:@sm:hidden" aria-hidden="true" />
-          <UIcon v-else-if="watched.done" name="i-material-symbols-check-circle" class="size-4 shrink-0 text-primary sm:@sm:hidden" aria-hidden="true" />
+          <UIcon v-else-if="props.watched.done" name="i-material-symbols-check-circle" class="size-4 shrink-0 text-primary sm:@sm:hidden" aria-hidden="true" />
           <span class="truncate"><span v-if="lead" class="sm:@sm:hidden">{{ lead }}</span>{{ about }}<span v-if="tail" class="sm:@sm:hidden">{{ tail }}</span></span>
         </span>
       </template>
 
       <span class="hidden shrink-0 items-center gap-2 text-sm text-muted tabular-nums sm:@sm:flex">
         <UIcon v-if="!props.episode.available" name="i-material-symbols-link-off" class="size-5 text-warning" aria-hidden="true" />
-        <UIcon v-else-if="watched.done" name="i-material-symbols-check-circle" class="size-5 text-primary" aria-hidden="true" />
+        <UIcon v-else-if="props.watched.done" name="i-material-symbols-check-circle" class="size-5 text-primary" aria-hidden="true" />
         <span>{{ lengthText }}</span>
       </span>
     </UPageCard>
@@ -130,6 +130,5 @@ const rowUi = computed(() => {
 
   return about.value ? ROW_UI : { ...ROW_UI, description: `${ROW_UI.description} sm:@sm:hidden` };
 });
-const watched = computed(() => props.watched);
-const name = computed(() => episodeName(t, props.episode, watched.value));
+const name = computed(() => episodeName(t, props.episode, props.watched));
 </script>

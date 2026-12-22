@@ -1,8 +1,8 @@
 import { countText } from "bmo-ui/app/domain/numbers";
 
-// How long a title runs in all, in the words the layer's pack says a span in.
+import type { Translate } from "./translate";
 
-type Translate = (key: string, params?: Record<string, unknown>) => string;
+// How long a title runs in all, in the words the layer's pack says a span in.
 
 /** A running time in milliseconds as hours and minutes, or minutes alone under an hour; a minute at least. */
 export function runningTime(t: Translate, ms: number): string {

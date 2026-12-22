@@ -7,7 +7,7 @@
     <UPageCard :to="props.to" variant="ghost" :title="titleName" :description="line" :aria-label="name" :ui="CARD_UI">
       <template #header>
         <ArtworkFrame
-          :src="props.episode.hasPoster ? theaterAddress(paths.episodePoster(props.episode.id)) : null"
+          :src="episodePoster(props.episode)"
           :size="posterSize(props.episode)"
           :shape="props.shape"
           :icon="props.episode.kind === 'clip' ? 'i-material-symbols-video-file-outline' : 'i-material-symbols-movie-outline'"
@@ -39,10 +39,9 @@ import ArtworkFrame from "bmo-ui/app/components/ArtworkFrame.vue";
 import IconButton from "bmo-ui/app/components/IconButton.vue";
 
 import { episodeLabel, episodeName, percent } from "../../domain/a11y";
-import { paths } from "../../domain/api";
 import { CARD_UI, posterSize } from "../../domain/cards";
 import { episodeCode, episodeTitle, minutesLeft, watchedEpisode } from "../../domain/episodes";
-import { theaterAddress } from "../../composables/useTheater";
+import { episodePoster } from "../../composables/useTheater";
 
 import type { ArtworkShape } from "bmo-ui/app/domain/artwork";
 import type { RouteLocationRaw } from "vue-router";

@@ -65,12 +65,7 @@
 
         <p v-if="title?.description" class="max-w-3xl px-4 pt-4 text-base whitespace-pre-line text-default sm:px-6">{{ title.description }}</p>
 
-        <ContentSkeleton v-if="episodeList === null" list-class="flex flex-col pt-4" :rows="Math.min(6, Math.max(1, title?.episodeCount ?? 3))" :label="$t('theater.status.episodes_loading')">
-          <div class="flex items-center gap-3 px-4 py-2">
-            <SkeletonBar class="aspect-video w-24 shrink-0 rounded-md sm:w-36" />
-            <div class="flex flex-1 flex-col gap-1"><SkeletonLine size="base" width="w-2/3" /><SkeletonLine width="w-1/3" /></div>
-          </div>
-        </ContentSkeleton>
+        <EpisodeRowsSkeleton v-if="episodeList === null" list-class="flex flex-col pt-4" :rows="Math.min(6, Math.max(1, title?.episodeCount ?? 3))" />
 
         <p v-else-if="!episodeList.length" class="p-4 text-base text-muted">{{ $t("theater.message.no_episodes") }}</p>
 
@@ -89,7 +84,7 @@
               <h2 v-else class="text-lg font-semibold text-highlighted">{{ shown.name($t) }}</h2>
             </div>
             <ul class="flex flex-col">
-              <EpisodeRow v-for="episode in shown.episodes" :key="episode.id" :episode="episode" :watched="watchedOf(episode)" :to="watchPath(episode.id, false)" :poster="posterOf(episode)" :menu="menuOf(episode)" />
+              <EpisodeRow v-for="episode in shown.episodes" :key="episode.id" :episode="episode" :watched="watchedOf(episode)" :to="watchPath(episode.id, false)" :poster="episodePoster(episode)" :menu="menuOf(episode)" />
             </ul>
           </section>
 
@@ -98,7 +93,7 @@
               <h2 class="text-lg font-semibold text-highlighted">{{ sections.extras.name($t) }}</h2>
             </div>
             <ul class="flex flex-col">
-              <EpisodeRow v-for="episode in sections.extras.episodes" :key="episode.id" :episode="episode" :watched="watchedOf(episode)" :to="watchPath(episode.id, false)" :poster="posterOf(episode)" :menu="menuOf(episode)" />
+              <EpisodeRow v-for="episode in sections.extras.episodes" :key="episode.id" :episode="episode" :watched="watchedOf(episode)" :to="watchPath(episode.id, false)" :poster="episodePoster(episode)" :menu="menuOf(episode)" />
             </ul>
           </section>
         </template>
@@ -119,7 +114,6 @@ import { useI18n } from "vue-i18n";
 import ActionGroup from "bmo-ui/app/components/ActionGroup.vue";
 import ArtworkFrame from "bmo-ui/app/components/ArtworkFrame.vue";
 import ChoiceSelect from "bmo-ui/app/components/ChoiceSelect.vue";
-import ContentSkeleton from "bmo-ui/app/components/ContentSkeleton.vue";
 import CreateButton from "bmo-ui/app/components/CreateButton.vue";
 import IconButton from "bmo-ui/app/components/IconButton.vue";
 import ShareDialog from "bmo-ui/app/components/ShareDialog.vue";
@@ -133,19 +127,21 @@ import { useNarrow } from "bmo-ui/app/domain/screen";
 
 import AddToPlaylistDialog from "../../../components/theater/AddToPlaylistDialog.vue";
 import EpisodeRow from "../../../components/theater/EpisodeRow.vue";
+import EpisodeRowsSkeleton from "../../../components/theater/EpisodeRowsSkeleton.vue";
 import SubtitleDialog from "../../../components/theater/SubtitleDialog.vue";
 import TheaterFrame from "../../../components/theater/TheaterFrame.vue";
 import UploadDialog from "../../../components/theater/UploadDialog.vue";
 import { kindWord } from "../../../domain/a11y";
-import { paths } from "../../../domain/api";
 import { posterSize } from "../../../domain/cards";
 import { episodeCode, episodeTitle, factsOf, sectionOf, sectionsOf, watchedById, watchedEpisode } from "../../../domain/episodes";
 import { KIND_ICONS } from "../../../domain/icons";
-import { FIRST_SPAN, SHARE_SPANS, shareRoad } from "../../../domain/share";
+import { FIRST_SPAN, shareRoad } from "../../../domain/share";
 import { refusalWord } from "../../../domain/store";
 import { runningTime } from "../../../domain/time";
+import { realmQuery } from "../../../composables/useRealm";
+import { useShareSpans } from "../../../composables/useShareSpans";
 import { useDialogFocus } from "../../../composables/useDialogFocus";
-import { theaterAddress, useTheater } from "../../../composables/useTheater";
+import { episodePoster, titlePoster, useTheater } from "../../../composables/useTheater";
 import { useKeptScroll } from "../../../composables/useKeptScroll";
 import { useTheaterEvents } from "../../../composables/useTheaterEvents";
 
@@ -175,13 +171,13 @@ const episodeList = computed<Episode[] | null>(() => store.episodes.value[titleI
 const progress = computed(() => store.progressOf("title", titleId.value));
 const watched = computed(() => watchedById(progress.value));
 const sections = computed(() => sectionsOf(title.value?.kind ?? "clip", episodeList.value ?? []));
-const poster = computed(() => (title.value?.hasPoster ? theaterAddress(paths.titlePoster(title.value.id)) : null));
+const poster = computed(() => (title.value ? titlePoster(title.value) : null));
 // The poster stands at its own shape, the frame's width read so a picture of any shape covers about the same room.
 const heroShape = computed(() => shapeOf(title.value ? posterSize(title.value) : null) ?? LANDSCAPE);
 const heroWidth = computed(() => `calc(15rem * ${Math.sqrt(heroShape.value.ratio).toFixed(3)})`);
 // A film or a clip title of one episode lists no episodes: its page plays it.
 const listed = computed(() => (episodeList.value?.length ?? 0) > 1 || title.value?.kind === "show");
-const backPath = computed(() => ({ path: "/theater", query: title.value?.realm === "organization" ? { realm: "organization" } : {} }));
+const backPath = computed(() => ({ path: "/theater", query: realmQuery(title.value?.realm) }));
 
 // One line of what the title is: its kind, a show's seasons, its episodes and how long they all run.
 const facts = computed(() => {
@@ -241,7 +237,7 @@ const actions = computed<BarAction[]>(() => {
 });
 
 const road = computed(() => shareRoad(store.shareRoad({ episodeId: chosen.value?.id ?? 0 })));
-const spans = computed(() => SHARE_SPANS.map((span) => ({ value: span.value, label: t(span.label) })));
+const spans = useShareSpans();
 
 watch(titleId, () => void load(), { immediate: true });
 
@@ -249,10 +245,6 @@ useKeptScroll(scrollerRef, () => episodeList.value !== null);
 
 function watchedOf(episode: Episode) {
   return watched.value.get(episode.id) ?? watchedEpisode(episode);
-}
-
-function posterOf(episode: Episode): string | null {
-  return episode.hasPoster ? theaterAddress(paths.episodePoster(episode.id)) : null;
 }
 
 // Where an episode plays: from where the viewer stopped, which the player's screen reads itself, or from the start.

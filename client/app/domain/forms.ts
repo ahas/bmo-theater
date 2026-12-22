@@ -1,4 +1,5 @@
 import type { Playlist, Realm, Title } from "../../shared/types";
+import type { Translate } from "./translate";
 
 // What the screens' forms send and offer: a file with the text parts the service reads beside it, how far a
 // sending has come, and the targets a form's select offers.
@@ -48,8 +49,6 @@ export function nameOk(name: string): boolean {
 export function fileTargets(titles: Title[]): Title[] {
   return [...titles].sort((a, b) => a.name.localeCompare(b.name));
 }
-
-type Translate = (key: string, params?: Record<string, unknown>) => string;
 
 /** A select's choice: a group's heading, or a value picked. */
 export type Choice = { type: "label"; label: string } | { label: string; value: string };

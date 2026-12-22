@@ -10,6 +10,11 @@ export function realmOf(asked: unknown): Realm {
   return asked === "organization" ? "organization" : "mine";
 }
 
+/** The query an address keeps a realm by: none for the reader's own, which an address naming none opens. */
+export function realmQuery(realm: Realm | undefined): { realm?: Realm } {
+  return realm === "organization" ? { realm } : {};
+}
+
 export function useRealm() {
   const route = useRoute();
   const realm = computed<Realm>({

@@ -29,7 +29,7 @@
               :episode="store.episodeOf(id)!"
               :watched="watchedEpisode(store.episodeOf(id)!)"
               :to="{ path: `/theater/watch/${id}`, query: { playlist: String(playlist.id), at: String(index) } }"
-              :poster="store.episodeOf(id)!.hasPoster ? theaterAddress(paths.episodePoster(id)) : null"
+              :poster="episodePoster(store.episodeOf(id)!)"
               :current="index === at"
             >
               <template #trail><span class="w-0" /></template>
@@ -42,7 +42,7 @@
         <section v-if="nextEpisode" :aria-label="$t('theater.label.next_episode')" class="pb-4">
           <h2 class="flex h-11 items-center px-4 text-lg font-medium text-highlighted">{{ $t("theater.label.next_episode") }}</h2>
           <ul class="flex flex-col">
-            <EpisodeRow :episode="nextEpisode" :watched="watchedEpisode(nextEpisode)" :to="`/theater/watch/${nextEpisode.id}`" :poster="posterOf(nextEpisode)">
+            <EpisodeRow :episode="nextEpisode" :watched="watchedEpisode(nextEpisode)" :to="`/theater/watch/${nextEpisode.id}`" :poster="episodePoster(nextEpisode)">
               <template #trail><span class="w-0" /></template>
             </EpisodeRow>
           </ul>
@@ -54,19 +54,14 @@
             <span class="shrink-0 text-sm font-normal text-muted tabular-nums"><RollingNumber :value="sectionPlace + 1" />/{{ countText(section.episodes.length) }}</span>
           </h2>
           <ul class="flex flex-col">
-            <EpisodeRow v-for="one in section.episodes" :key="one.id" :episode="one" :watched="watchedEpisode(one)" :to="`/theater/watch/${one.id}`" :poster="posterOf(one)" :current="one.id === episodeId">
+            <EpisodeRow v-for="one in section.episodes" :key="one.id" :episode="one" :watched="watchedEpisode(one)" :to="`/theater/watch/${one.id}`" :poster="episodePoster(one)" :current="one.id === episodeId">
               <template #trail><span class="w-0" /></template>
             </EpisodeRow>
           </ul>
         </section>
       </template>
 
-      <ContentSkeleton v-else-if="listReading" list-class="flex flex-col" :rows="4" :label="$t('theater.status.episodes_loading')">
-        <div class="flex items-center gap-3 px-4 py-2">
-          <SkeletonBar class="aspect-video w-24 shrink-0 rounded-md sm:w-36" />
-          <div class="flex flex-1 flex-col gap-1"><SkeletonLine size="base" width="w-2/3" /><SkeletonLine width="w-1/3" /></div>
-        </div>
-      </ContentSkeleton>
+      <EpisodeRowsSkeleton v-else-if="listReading" :rows="4" />
     </DefineList>
 
     <!-- One splitter at every width and in every mode, the player always the first thing in its main region, so
@@ -115,9 +110,7 @@ import { createReusableTemplate } from "@vueuse/core";
 import ActionGroup from "bmo-ui/app/components/ActionGroup.vue";
 import IconButton from "bmo-ui/app/components/IconButton.vue";
 import RollingNumber from "bmo-ui/app/components/RollingNumber.vue";
-import ContentSkeleton from "bmo-ui/app/components/ContentSkeleton.vue";
 import ShareDialog from "bmo-ui/app/components/ShareDialog.vue";
-import SkeletonBar from "bmo-ui/app/components/SkeletonBar.vue";
 import SkeletonLine from "bmo-ui/app/components/SkeletonLine.vue";
 import ToolBar from "bmo-ui/app/components/ToolBar.vue";
 import { countText } from "bmo-ui/app/domain/numbers";
@@ -127,6 +120,7 @@ import { SPLIT_HANDLE } from "bmo-ui/app/domain/side-parts";
 
 import AddToPlaylistDialog from "../../../components/theater/AddToPlaylistDialog.vue";
 import EpisodeRow from "../../../components/theater/EpisodeRow.vue";
+import EpisodeRowsSkeleton from "../../../components/theater/EpisodeRowsSkeleton.vue";
 import PlayerStage from "../../../components/theater/PlayerStage.vue";
 import SubtitleDialog from "../../../components/theater/SubtitleDialog.vue";
 import TheaterFrame from "../../../components/theater/TheaterFrame.vue";
@@ -134,12 +128,13 @@ import { episodeLabel } from "../../../domain/a11y";
 import { paths } from "../../../domain/api";
 import { episodeTitle, followingOf, placeAfter, placeOf, sectionOf, sectionsOf, watchedEpisode } from "../../../domain/episodes";
 import { firstTrack, positionMoved, startAt, trackName } from "../../../domain/player";
-import { CONSOLE_PEOPLE, FIRST_SPAN, SHARE_SPANS, memberRoad, shareRoad } from "../../../domain/share";
+import { CONSOLE_PEOPLE, FIRST_SPAN, memberRoad, shareRoad } from "../../../domain/share";
 import { refusalWord } from "../../../domain/store";
+import { useShareSpans } from "../../../composables/useShareSpans";
 import { useAutoplay } from "../../../composables/useAutoplay";
 import { useDialogFocus } from "../../../composables/useDialogFocus";
 import { usePlayMode } from "../../../composables/usePlayMode";
-import { SERVICE, theaterAddress, useTheater } from "../../../composables/useTheater";
+import { SERVICE, episodePoster, theaterAddress, useTheater } from "../../../composables/useTheater";
 import { useTheaterEvents } from "../../../composables/useTheaterEvents";
 
 import type { BarAction } from "bmo-ui/app/domain/tabs";
@@ -286,7 +281,7 @@ const ready = computed<StagePlayer | null>(() => {
   return {
     episode: shown.id,
     src: theaterAddress(paths.stream(shown.id)),
-    poster: shown.hasPoster ? theaterAddress(paths.episodePoster(shown.id)) : null,
+    poster: episodePoster(shown),
     title: episodeTitle(shown),
     tracks: tracks.value,
     start: start.value,
@@ -318,7 +313,7 @@ const road = computed(() => shareRoad(store.shareRoad({ episodeId: episodeId.val
 // People are shared with only where the console offers its directory, and only an episode of the reader's own.
 const people = inject<ConsolePeople | null>(CONSOLE_PEOPLE, null);
 const members = computed(() => (people && episode.value?.realm === "mine" && !granted.value ? memberRoad(people, store.grantRoad(episodeId.value)) : undefined));
-const spans = computed(() => SHARE_SPANS.map((span) => ({ value: span.value, label: t(span.label) })));
+const spans = useShareSpans();
 
 // Whether a member has been opened since this screen stood. Its first opening reads the title and the
 // episodes it draws for the reader standing here; the episode changes that follow go on with what that
@@ -356,10 +351,6 @@ async function load(): Promise<void> {
   } finally {
     reading.value = false;
   }
-}
-
-function posterOf(shown: Episode): string | null {
-  return shown.hasPoster ? theaterAddress(paths.episodePoster(shown.id)) : null;
 }
 
 // Another episode opens at the top of what it is, and the list beside it brings the one playing into view.

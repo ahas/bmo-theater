@@ -5,7 +5,7 @@
   <TheaterFrame id="theater-browse">
     <ToolBar :label="$t('theater.aria.browse_bar')">
       <div>
-        <IconButton size="sm" icon="i-material-symbols-arrow-back" :label="$t('theater.label.library')" :to="{ path: '/theater', query: realmQuery }" />
+        <IconButton size="sm" icon="i-material-symbols-arrow-back" :label="$t('theater.label.library')" :to="{ path: '/theater', query: realmQuery(realm) }" />
       </div>
       <div class="min-w-0 flex-1 shrink!">
         <span class="truncate text-highlighted">{{ heading }}</span>
@@ -55,7 +55,7 @@ import { kindWord } from "../../domain/a11y";
 import { CARD_MEASURE, cardWidth, titlesShape } from "../../domain/cards";
 import { ROW_KINDS } from "../../domain/rows";
 import { useKeptScroll } from "../../composables/useKeptScroll";
-import { useRealm } from "../../composables/useRealm";
+import { realmQuery, useRealm } from "../../composables/useRealm";
 import { theaterApi } from "../../composables/useTheater";
 import { useTheaterEvents } from "../../composables/useTheaterEvents";
 
@@ -86,7 +86,6 @@ const { realm } = useRealm();
 const read = ref<Title[] | null>(null);
 const failed = ref(false);
 
-const realmQuery = computed(() => (realm.value === "organization" ? { realm: "organization" } : {}));
 const kind = computed<TitleKind | null>(() => ROW_KINDS.find((one) => one === route.query.kind) ?? null);
 const order = computed<Order>({
   get: () => ORDERS.find((one) => one.value === route.query.order)?.value ?? "added",

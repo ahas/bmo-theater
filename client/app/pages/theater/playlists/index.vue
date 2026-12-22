@@ -62,7 +62,8 @@ import { askQuestion } from "bmo-ui/app/domain/question";
 import NameDialog from "../../../components/theater/NameDialog.vue";
 import TheaterFrame from "../../../components/theater/TheaterFrame.vue";
 import { lengthClock } from "../../../domain/episodes";
-import { FIRST_SPAN, SHARE_SPANS, shareRoad } from "../../../domain/share";
+import { FIRST_SPAN, shareRoad } from "../../../domain/share";
+import { useShareSpans } from "../../../composables/useShareSpans";
 import { useKeptScroll } from "../../../composables/useKeptScroll";
 import { useRealm } from "../../../composables/useRealm";
 import { useDialogFocus } from "../../../composables/useDialogFocus";
@@ -104,7 +105,7 @@ const actions = computed<BarAction[]>(() => [
   { id: "refresh", label: t("theater.action.refresh"), icon: "i-material-symbols-refresh", loading: refreshing.value, onSelect: () => void refresh() }
 ]);
 const road = computed(() => shareRoad(store.shareRoad({ playlistId: chosen.value?.id ?? 0 })));
-const spans = computed(() => SHARE_SPANS.map((span) => ({ value: span.value, label: t(span.label) })));
+const spans = useShareSpans();
 
 // The realm's playlists are read again every time the screen opens it, so what stands here was read for
 // the reader standing here (`docs/design.md`, 「The console」).

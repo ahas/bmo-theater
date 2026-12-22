@@ -49,7 +49,7 @@
           <TitleCard :title="item.title" :shape="row.shape" :width="cardWidth(row.shape)" />
         </CardRow>
 
-        <CardRow v-if="playlistRow.length" v-slot="{ item }" :title="$t('theater.label.playlists')" :items="playlistRow" :all="{ path: '/theater/playlists', query: realmQuery }">
+        <CardRow v-if="playlistRow.length" v-slot="{ item }" :title="$t('theater.label.playlists')" :items="playlistRow" :all="{ path: '/theater/playlists', query: realmQuery(realm) }">
           <PlaylistCard :playlist="item.playlist" :shape="SQUARE" :width="cardWidth(SQUARE)" />
         </CardRow>
       </div>
@@ -78,7 +78,7 @@ import UploadDialog from "../../components/theater/UploadDialog.vue";
 import { CARD_MEASURE, cardWidth, episodesShape, titlesShape } from "../../domain/cards";
 import { kindRow } from "../../domain/rows";
 import { useKeptScroll } from "../../composables/useKeptScroll";
-import { useRealm } from "../../composables/useRealm";
+import { realmQuery, useRealm } from "../../composables/useRealm";
 import { useTheater } from "../../composables/useTheater";
 import { useTheaterEvents } from "../../composables/useTheaterEvents";
 
@@ -107,7 +107,6 @@ const { titles, titlesRead, titlesFailed, playlists, watching, nextUp } = store;
 const uploading = ref(false);
 const refreshing = ref(false);
 
-const realmQuery = computed(() => (realm.value === "organization" ? { realm: "organization" } : {}));
 const empty = computed(() => !titles.value[realm.value].length && !playlists.value[realm.value].length);
 
 // The carousel takes objects, so each card's member is handed in one.
@@ -123,13 +122,13 @@ const titleRows = computed<TitleRow[]>(() => {
   const held = titles.value[realm.value];
   const recent = held.slice(0, ROW_CAP);
   const rows: TitleRow[] = [
-    { key: "recent", title: t("theater.label.recently_added"), items: recent.map((title) => ({ title })), shape: titlesShape(recent), all: { path: "/theater/browse", query: { ...realmQuery.value } } }
+    { key: "recent", title: t("theater.label.recently_added"), items: recent.map((title) => ({ title })), shape: titlesShape(recent), all: { path: "/theater/browse", query: { ...realmQuery(realm.value) } } }
   ];
 
   for (const row of kindRow(held)) {
     const shown = row.titles.slice(0, ROW_CAP);
 
-    rows.push({ key: row.kind, title: t(row.name), items: shown.map((title) => ({ title })), shape: titlesShape(shown), all: { path: "/theater/browse", query: { ...realmQuery.value, kind: row.kind } } });
+    rows.push({ key: row.kind, title: t(row.name), items: shown.map((title) => ({ title })), shape: titlesShape(shown), all: { path: "/theater/browse", query: { ...realmQuery(realm.value), kind: row.kind } } });
   }
 
   return held.length ? rows : [];
