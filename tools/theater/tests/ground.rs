@@ -169,8 +169,9 @@ fn record(address: &str) -> Session {
       (DATA_ROOT_VARIABLE.to_owned(), "/no-data-root-for-this-call".to_owned()),
       ("RECEIVER_ADDRESS".to_owned(), address.to_owned()),
       ("RECEIVER_TOKEN".to_owned(), "a-token".to_owned()),
-      ("BMO_TURN_AGENT".to_owned(), AGENT.to_owned()),
+      ("BMO_RUN_AGENT".to_owned(), AGENT.to_owned()),
     ]),
+    ..Session::default()
   }
 }
 
@@ -369,7 +370,7 @@ async fn a_turn_that_names_no_supervisor_files_nothing() {
   let mut session = record(&address);
 
   // Named empty rather than left out, so the supervisor of the turn running the tests is not read instead.
-  session.variables.insert("BMO_TURN_AGENT".to_owned(), String::new());
+  session.variables.insert("BMO_RUN_AGENT".to_owned(), String::new());
 
   let refused = answer(
     &call("theater_file", json!({ "path": word(&scratch.mine()), "titleId": 7 }), session),
@@ -383,6 +384,38 @@ async fn a_turn_that_names_no_supervisor_files_nothing() {
     "nothing is asked of the receiver without a supervisor"
   );
   assert!(asked_of(&calls).is_empty(), "nothing was filed");
+}
+
+#[tokio::test]
+async fn the_run_of_the_record_s_place_names_the_supervisor() {
+  let scratch = Scratch::new("entry-placed");
+  let (address, asked) = receiver(scratch.answer()).await;
+  let (theater, _) = service().await;
+  let mut variables = record(&address).variables;
+  variables.remove("BMO_RUN_AGENT");
+  let handed: Handed = serde_json::from_value(json!({
+    "protocol": 1,
+    "entry": "bmo/theater_titles",
+    "session": { "variables": variables, "labels": { "place": scratch.root, "unit": 12 } },
+  }))
+  .unwrap();
+  let run = json!({ "env": { "BMO_RUN_AGENT": "agent-placed" } });
+  std::fs::write(scratch.root.join("run.json"), run.to_string()).unwrap();
+
+  let found = answer(&handed, &service_at(&theater)).await;
+
+  assert!(!found.is_error, "{}", found.text());
+  assert_eq!(*asked.lock().unwrap(), ["/acting-account?supervisor=agent-placed"]);
+
+  let run = json!({ "person": true, "env": { "BMO_RUN_AGENT": "agent-placed" } });
+  std::fs::write(scratch.root.join("run.json"), run.to_string()).unwrap();
+  let mut person = handed.clone();
+  // Named blank, so the supervisor of the run running the tests is not read instead.
+  person.session.variables.insert("BMO_RUN_AGENT".to_owned(), String::new());
+
+  let refused = answer(&person, &service_at(&theater)).await;
+
+  assert!(refused.text().starts_with(UNKNOWN), "{}", refused.text());
 }
 
 #[tokio::test]

@@ -43,11 +43,12 @@ impl Stand {
           (DATA_ROOT_VARIABLE, "/no-data-root-for-this-call"),
           ("RECEIVER_ADDRESS", self.address.as_str()),
           ("RECEIVER_TOKEN", "a-token"),
-          ("BMO_TURN_AGENT", "agent-a"),
+          ("BMO_RUN_AGENT", "agent-a"),
         ]
         .into_iter()
         .map(|(name, value)| (name.to_owned(), value.to_owned()))
         .collect(),
+        ..Session::default()
       },
     }
   }
@@ -379,6 +380,7 @@ fn a_service_env_file_that_stands_and_does_not_read_is_refused_naming_the_file()
   std::fs::write(root.join("env/theater.env"), "THEATER_ADDRESS=http://x\n(not a line\n").unwrap();
   let session = Session {
     variables: [(DATA_ROOT_VARIABLE.to_owned(), root.to_string_lossy().into_owned())].into(),
+    ..Session::default()
   };
   let refused = theater_tool::service(&session).unwrap_err();
   assert!(refused.contains("theater.env") && refused.contains("could not be read"), "{refused}");
@@ -425,6 +427,7 @@ fn the_tool_hosts_key_is_read_from_the_data_root_where_one_stands() {
   .unwrap();
   let session = Session {
     variables: [(DATA_ROOT_VARIABLE.to_owned(), root.to_string_lossy().into_owned())].into(),
+    ..Session::default()
   };
 
   assert_eq!(theater_tool::service(&session).expect("the service is found").key, None);

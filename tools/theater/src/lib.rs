@@ -48,6 +48,16 @@ pub const IDENTITY_FILE: &str = "env/identity/agency.token";
 pub struct Session {
   #[serde(default)]
   pub variables: BTreeMap<String, String>,
+  #[serde(default)]
+  pub labels: Labels,
+}
+
+/// The session's labels, as much of them as the tool reads.
+#[derive(Clone, Debug, Default, Deserialize)]
+pub struct Labels {
+  /// The folder of the place the session runs in, whose `run.json` names the current run's variables.
+  #[serde(default)]
+  pub place: Option<PathBuf>,
 }
 
 /// One call handed by the host.

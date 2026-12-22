@@ -19,8 +19,8 @@ use serde_json::Value;
 
 use crate::{Session, data_root, env_file, tool_key, under_key};
 
-/// The turn variable naming the supervisor the turn is, which the receiver answers a ground for.
-const AGENT_VARIABLE: &str = "BMO_TURN_AGENT";
+/// The run variable naming the supervisor the run is, which the receiver answers a ground for.
+const AGENT_VARIABLE: &str = "BMO_RUN_AGENT";
 
 /// Where a call finds the receiver when its record and environment name nothing: this file under the data
 /// root, which the receiver writes as it is deployed (the receiver's `docs/chat-mcp.md`, 「How a call runs」).
@@ -45,11 +45,11 @@ pub struct Acting {
 }
 
 impl Acting {
-  /// The standing of the call the session record stands for: the record's own variables first, then the
-  /// environment the host handed, then the data root's env file name the supervisor and the receiver, and the
-  /// receiver is asked once.
+  /// The standing of the call the session record stands for. The supervisor is named by the run of the record's
+  /// place, else by the record's own variables, else by the environment the host handed; the receiver is named
+  /// by the last two, else by the data root's env file, and is asked once.
   pub async fn of(session: &Session) -> Result<Self, String> {
-    let agent = variable(session, AGENT_VARIABLE).ok_or_else(|| {
+    let agent = placed(session, AGENT_VARIABLE).or_else(|| variable(session, AGENT_VARIABLE)).ok_or_else(|| {
       refused(
         "the call names no supervisor's turn, so whom it acts for cannot be read; a call runs inside a turn, \
          where the receiver answers it"
@@ -162,6 +162,24 @@ impl std::fmt::Debug for Ground {
   fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
     out.debug_tuple("own").field(&self.folders).finish()
   }
+}
+
+/// A variable of the run a place's `run.json` names: none where the record names no place, the file does not
+/// read, the run is a person's line or the value is blank.
+fn placed(session: &Session, name: &str) -> Option<String> {
+  let held = std::fs::read_to_string(session.labels.place.as_ref()?.join("run.json")).ok()?;
+  let run: Value = serde_json::from_str(&held).ok()?;
+
+  if run.get("person").and_then(Value::as_bool) == Some(true) {
+    return None;
+  }
+
+  run
+    .get("env")?
+    .get(name)?
+    .as_str()
+    .map(|value| value.trim().to_owned())
+    .filter(|value| !value.is_empty())
 }
 
 /// One variable of the call: the record's own variables name it first, then the environment the host handed,
