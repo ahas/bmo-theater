@@ -214,7 +214,7 @@ Korean, Japanese and Simplified Chinese:
   with how far they have come. The rows, in this order, each standing only while it holds something:
   - **Continue watching:** the viewer's continue watching (「Playing」), each a wide card of the episode's
     poster with the title's name, the episode's code and name, a bar of how far it was watched along the
-    card's foot and the time left; a card's menu sets it aside.
+    card's foot and the time left; a button over the picture sets it aside.
   - **Next up:** the viewer's next up, each a wide card of the episode to go on with.
   - **Recently added:** the realm's titles, the one added to last first.
   - **One row for each kind of title the realm holds:** shows, films, clips, each in the service's order of

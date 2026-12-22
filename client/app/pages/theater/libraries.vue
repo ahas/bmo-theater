@@ -73,12 +73,12 @@ const registering = ref(false);
 const renaming = ref(false);
 const refreshing = ref(false);
 
-// Which folders stand are asked again for this opening, as they are for every screen that opens
-// (`docs/design.md`, 「The console」).
 const actions = computed<BarAction[]>(() => [
   { id: "refresh", label: t("theater.action.refresh"), icon: "i-material-symbols-refresh", loading: refreshing.value, onSelect: () => void refresh() }
 ]);
 
+// Which folders stand are asked again for this opening, as they are for every screen that opens
+// (`docs/design.md`, 「The console」).
 void store.openLibraries();
 
 function openRename(library: Library): void {

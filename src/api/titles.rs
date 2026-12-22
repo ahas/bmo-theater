@@ -27,10 +27,7 @@ pub async fn list(
   let given = query(given)?;
   let caller = caller(&app.settings, &headers)?;
   let (after, limit) = bounds(given.after, given.limit)?;
-  let order = match (given.order.unwrap_or_default(), &caller.account) {
-    (TitleOrder::Watched, None) => TitleOrder::Added,
-    (order, _) => order,
-  };
+  let order = given.order.unwrap_or_default();
   // The rows are bounded by the query, then each is checked against the account service's relations; a page
   // the relations thin reads on past the last row read until it is whole or the rows end.
   let mut items = Vec::new();
@@ -58,7 +55,7 @@ pub async fn list(
         .push(" ORDER BY t.id LIMIT ")
         .push_bind(limit + 1);
     } else {
-      ordered(&mut select, order, caller.account.as_deref(), cursor, limit);
+      ordered(&mut select, order, caller.account()?, cursor, limit);
     }
     let rows = select.build().fetch_all(&app.pool).await?;
     let read = rows.iter().map(title_of).collect::<Result<Vec<_>, _>>()?;
@@ -79,7 +76,7 @@ pub async fn list(
 fn ordered(
   select: &mut QueryBuilder<'_, Postgres>,
   order: TitleOrder,
-  account: Option<&str>,
+  account: &str,
   after: Option<i64>,
   limit: i64,
 ) {
@@ -96,7 +93,7 @@ fn ordered(
           "COALESCE((SELECT MAX(p.updated_at) FROM positions p JOIN episodes e ON e.id = p.episode_id \
            WHERE e.title_id = l.id AND p.account = ",
         )
-        .push_bind(account.unwrap_or_default().to_owned())
+        .push_bind(account.to_owned())
         .push("), -1) AS order_key");
     }
     TitleOrder::Id | TitleOrder::Added => {
@@ -138,7 +135,9 @@ pub async fn readable(app: &App, caller: &Caller, id: &str) -> Answer<(Title, St
 }
 
 /// A title made: its row, and its event.
-pub async fn make(app: &App, caller: &Caller, new: NewTitle) -> Answer<Title> {
+pub async fn create(State(app): Shared, headers: HeaderMap, bytes: Bytes) -> Answer<Response> {
+  let caller = caller(&app.settings, &headers)?;
+  let new: NewTitle = body(&bytes)?;
   let owner = caller.owner_in(new.realm)?;
   let name = one_line(&new.name, "name")?;
   let labels = serde_json::to_string(&new.labels.unwrap_or_default()).unwrap_or_else(|_| "{}".to_owned());
@@ -166,13 +165,7 @@ pub async fn make(app: &App, caller: &Caller, new: NewTitle) -> Answer<Title> {
     return Err(why);
   }
   app.publish("title.created", &title, &standing);
-  Ok(title)
-}
-
-pub async fn create(State(app): Shared, headers: HeaderMap, bytes: Bytes) -> Answer<Response> {
-  let caller = caller(&app.settings, &headers)?;
-  let new: NewTitle = body(&bytes)?;
-  Ok(created(make(&app, &caller, new).await?))
+  Ok(created(title))
 }
 
 pub async fn read(State(app): Shared, headers: HeaderMap, Path(id): Path<String>) -> Answer<Json<Title>> {

@@ -27,7 +27,6 @@
       "register_library": "라이브러리 등록",
       "remove": "제거",
       "rename": "이름 변경",
-      "reorder": "순서 변경",
       "rescan": "재색인",
       "set_aside": "이어 보기에서 제거",
       "share": "공유",
@@ -45,7 +44,6 @@
       "reorder_named": "{name} 순서 변경",
       "screens": "극장 화면",
       "title_bar": "작품 툴바",
-      "title_progress": "작품 진행",
       "upload_progress": "업로드 진행",
       "watch_bar": "재생 툴바"
     },

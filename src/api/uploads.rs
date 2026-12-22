@@ -124,7 +124,6 @@ pub async fn receive(app: &App, request: Request) -> Answer<Handed> {
   })
 }
 
-/// A path on the service's own host checked as an absolute file it reads, or `not-a-file`.
 /// A file on the service's own host, read for the account a call acts for: only one inside that account's own
 /// ground, as the agency answers it, and asked before the file is looked at, so nothing outside it is told.
 pub async fn grounded_file(app: &App, account: &str, path: &str) -> Answer<PathBuf> {
@@ -136,6 +135,7 @@ pub async fn grounded_file(app: &App, account: &str, path: &str) -> Answer<PathB
   local_file(path).await
 }
 
+/// A path on the service's own host checked as an absolute file it reads, or `not-a-file`.
 async fn local_file(path: &str) -> Answer<PathBuf> {
   let path = Path::new(path);
   let readable = path.is_absolute()

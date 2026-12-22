@@ -70,8 +70,6 @@ id = "console-bundle"
 dir = "client"
 command = "bun install --frozen-lockfile && bun run bundle && release=\"$(git rev-parse --show-toplevel)/../deploy-releases/$(git rev-parse HEAD | cut -c1-12)/client\" && mkdir -p \"$release\" && rm -rf \"$release/dist\" && cp -r dist \"$release/\""
 
-# The database brought to the schema the release carries before it is flipped; the service also does so as it
-# starts.
 # The key the service calls under, made once and left as it stands. The step is its own script, as the testbed's
 # `identity` verb writes the same key, so a deployment never waits on the testbed's own release to have the verb.
 [[deploy.step]]
@@ -87,6 +85,8 @@ if [ ! -s "$key" ]; then
 fi
 '''
 
+# The database brought to the schema the release carries before it is flipped; the service also does so as it
+# starts.
 [[deploy.step]]
 id = "migrate"
 phase = "before-flip"

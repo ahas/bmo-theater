@@ -132,11 +132,10 @@ The list's `order` is one of:
 - `name`: by name with its letter case folded, in the order of its characters' code points, so names in one
   script stand together; a tie by id, oldest first.
 - `watched`: by the moment the caller last set a position in one of its episodes, the latest first; a title
-  the caller never watched follows, by `addedAt`, the latest first. A call naming no account orders as
-  `added`.
+  the caller never watched follows, by `addedAt`, the latest first.
 
 `after` names the id of the title the page goes on after, in that order. Any other `order` is 400
-`bad-request`.
+`bad-request`. A call naming no account is 422 `no-account`.
 
 **Filing a video** takes one of two bodies:
 

@@ -179,7 +179,7 @@ export interface Scan {
   endedAt: number | null;
 }
 
-/** The kinds the service's event stream tells (`docs/api.md`, 「Events the theater publishes」). */
+/** The kinds the screens listen for on the service's event stream (`docs/api.md`, 「Events the theater publishes」). */
 export const STREAM_KINDS = [
   "library.created",
   "library.changed",
@@ -201,9 +201,7 @@ export const STREAM_KINDS = [
   "position.changed",
   "burn.running",
   "burn.finished",
-  "burn.failed",
-  "share.created",
-  "share.deleted"
+  "burn.failed"
 ] as const;
 
 export type StreamKind = (typeof STREAM_KINDS)[number];

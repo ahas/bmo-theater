@@ -95,13 +95,6 @@ pub enum EpisodeKind {
 }
 
 impl EpisodeKind {
-  pub fn word(self) -> &'static str {
-    match self {
-      Self::Episode => "episode",
-      Self::Clip => "clip",
-    }
-  }
-
   pub fn of(word: &str) -> Option<Self> {
     match word {
       "episode" => Some(Self::Episode),
@@ -121,14 +114,6 @@ pub enum JobState {
 }
 
 impl JobState {
-  pub fn word(self) -> &'static str {
-    match self {
-      Self::Running => "running",
-      Self::Finished => "finished",
-      Self::Failed => "failed",
-    }
-  }
-
   pub fn of(word: &str) -> Option<Self> {
     match word {
       "running" => Some(Self::Running),
@@ -632,7 +617,7 @@ pub struct Grant {
   /// The account key, as the console's `Owner-Key` carries it.
   pub user: String,
   pub permission: Permission,
-  /// The account that granted it; empty where the service token named none.
+  /// The account that granted it.
   pub grantor: String,
   pub granted_at: i64,
 }

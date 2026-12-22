@@ -27,7 +27,6 @@
       "register_library": "Register library",
       "remove": "Remove",
       "rename": "Rename",
-      "reorder": "Reorder",
       "rescan": "Rescan",
       "set_aside": "Remove from Continue watching",
       "share": "Share",
@@ -45,7 +44,6 @@
       "reorder_named": "Reorder {name}",
       "screens": "Theater screens",
       "title_bar": "Title toolbar",
-      "title_progress": "Title progress",
       "upload_progress": "Upload progress",
       "watch_bar": "Player toolbar"
     },

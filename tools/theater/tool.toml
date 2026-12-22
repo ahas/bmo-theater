@@ -1,7 +1,7 @@
 # The theater tool: titles found and shown, videos filed, works renamed, moved and deleted, subtitles filed,
 # playlists made and taken from, progress read and subtitles burned in a turn (docs/api.md, 「The tool」), each
-# entry one or a few calls of theater routes. The tool finds the service and the account it acts for through the
-# data root's env/theater.env. The crate's own test holds every entry here to the executable answering it. Every
+# entry one or a few calls of theater routes. The tool finds the service through the data root's
+# env/theater.env and asks the receiver whose account the call acts for. The crate's own test holds every entry here to the executable answering it. Every
 # call waits for the service's answer however long it takes.
 
 [tool]

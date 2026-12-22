@@ -36,7 +36,6 @@ impl Stand {
   fn handed(&self, entry: &str, arguments: Value) -> Handed {
     Handed {
       protocol: 1,
-      kind: "call".into(),
       entry: format!("bmo/{entry}"),
       arguments,
       session: Session {

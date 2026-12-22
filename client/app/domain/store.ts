@@ -800,12 +800,10 @@ export function createTheaterStore(options: StoreOptions) {
     nextUp,
     rowsChanged,
     episodes,
-    progress,
     playlists,
     playlistsRead,
     playlistsFailed,
     subtitles,
-    burns,
     libraries,
     librariesRead,
     librariesFailed,
@@ -845,7 +843,6 @@ export function createTheaterStore(options: StoreOptions) {
     loadBurns,
     burnOf,
     burn,
-    loadLibraries,
     makeLibrary,
     renameLibrary,
     scanLibrary,
@@ -855,5 +852,3 @@ export function createTheaterStore(options: StoreOptions) {
     apply
   };
 }
-
-export type TheaterStore = ReturnType<typeof createTheaterStore>;

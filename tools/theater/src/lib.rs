@@ -54,8 +54,6 @@ pub struct Session {
 pub struct Handed {
   pub protocol: u32,
   #[serde(default)]
-  pub kind: String,
-  #[serde(default)]
   pub entry: String,
   #[serde(default)]
   pub arguments: Value,

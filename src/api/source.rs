@@ -31,7 +31,6 @@ fn reader(app: &crate::app::App, headers: &HeaderMap) -> Answer<Caller> {
     .filter(|key| key.chars().count() <= crate::caller::LONGEST_KEY)
     .ok_or_else(|| ApiError::forbidden("The call names no reader in Owner-Key."))?;
   Ok(Caller {
-    service: false,
     account: Some(key.to_owned()),
   })
 }

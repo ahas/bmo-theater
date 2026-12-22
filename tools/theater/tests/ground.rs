@@ -178,7 +178,6 @@ fn record(address: &str) -> Session {
 fn call(entry: &str, arguments: Value, session: Session) -> Handed {
   Handed {
     protocol: 1,
-    kind: "call".into(),
     entry: format!("bmo/{entry}"),
     arguments,
     session,

@@ -27,7 +27,6 @@
       "register_library": "注册媒体库",
       "remove": "移除",
       "rename": "重命名",
-      "reorder": "调整顺序",
       "rescan": "重新扫描",
       "set_aside": "从继续观看中移除",
       "share": "分享",
@@ -45,7 +44,6 @@
       "reorder_named": "调整 {name} 的顺序",
       "screens": "影院页面",
       "title_bar": "作品工具栏",
-      "title_progress": "作品进度",
       "upload_progress": "上传进度",
       "watch_bar": "播放工具栏"
     },

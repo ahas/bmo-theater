@@ -27,8 +27,6 @@ pub enum Credential {
 /// Who calls.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Caller {
-  /// The service token's caller, rather than the console's or a unit's.
-  pub service: bool,
   /// The account the call acts for.
   pub account: Option<String>,
 }
@@ -93,13 +91,11 @@ pub fn caller(settings: &Settings, headers: &HeaderMap) -> Result<Caller, ApiErr
   }
   if service {
     return Ok(Caller {
-      service: true,
       account: key.map(str::to_owned),
     });
   }
   let key = key.ok_or_else(|| ApiError::forbidden("The call carries no Owner-Key."))?;
   Ok(Caller {
-    service: false,
     account: Some(key.to_owned()),
   })
 }

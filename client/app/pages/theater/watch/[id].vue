@@ -424,10 +424,10 @@ function goNext(play: boolean): void {
   void navigateTo({ path: `/theater/watch/${next.id}`, query });
 }
 
-// A stream opened afresh reads the episode again, leaving the player playing.
 // The share dialog is the layer's; where the focus goes as it comes and goes is said here.
 useDialogFocus(sharingOpen);
 
+// A stream opened afresh reads the episode again, leaving the player playing.
 useTheaterEvents(() => void store.loadEpisode(episodeId.value).catch(store.failWith));
 
 // The playlist kept as the stream tells it changed.
