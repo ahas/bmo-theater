@@ -101,3 +101,29 @@ why = "The testbed probes the unit's health."
 # no relation: the calls of the account service, agency and the receiver are calls on those units' objects, which
 #   they declare and judge.
 # no relation: a share link's own tuple is written as each link is made, never designed.
+
+# What the core gives this service today, asked for by itself (bmo-app-sdk's docs/attach.md).
+
+[[relation]]
+subject = "service:theater"
+relation = "member"
+object = "web/account-service:root"
+why = "theater calls the account service under its own key"
+
+[[relation]]
+subject = "service:theater"
+relation = "viewer"
+object = "web/account-model:root"
+why = "theater reads the account model on a call that names no person"
+
+[[relation]]
+subject = "service:theater"
+relation = "viewer"
+object = "agency/route:person-ground"
+why = "The theater unit reads the ground a person's session stands on."
+
+[[relation]]
+subject = "service:theater"
+relation = "editor"
+object = "brain/declaration:*"
+why = "The theater unit declares and withdraws its own standing set in every agent's brain; a key stands for its own unit's set alone."

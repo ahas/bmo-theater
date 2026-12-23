@@ -49,6 +49,10 @@ pub fn offer() -> Result<Offer, String> {
       icon: ICON.to_owned(),
       tab: false,
     }],
+    fills: Vec::new(),
+    section: None,
+    removal: None,
+    words: BTreeMap::new(),
   })
 }
 
