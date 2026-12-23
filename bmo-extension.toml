@@ -10,6 +10,7 @@ description = "Keeps a person's video library: titles, playlists, playback progr
 icon_name = "i-material-symbols-movie-outline"
 categories = ["app"]
 repository = "https://github.com/ahas/bmo-theater"
+category = "design-media"
 
 [contributes]
 apps = ["theater"]
