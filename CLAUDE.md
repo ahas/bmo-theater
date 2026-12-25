@@ -1,7 +1,6 @@
 # Working in this repository
 
-This repository is bmo-theater: the platform's store of videos. Where bmo-artifact keeps documents of
-words and pictures, this unit keeps titles made of episodes — videos filed as outputs, and libraries of
+This repository is bmo-theater: the platform's store of videos. This unit keeps titles made of episodes — videos filed as outputs, and libraries of
 video files already on disk, indexed in place — with subtitles, playlists, each viewer's watch position, and
 share links. `docs/design.md` states what it is; `docs/api.md` is the boundary contract.
 

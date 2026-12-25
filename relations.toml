@@ -1,8 +1,7 @@
 # What this unit's own design allows, declared to the account service under the unit's key every time it starts
 # (docs/api.md, 「Who calls」). Each line's object stands in this unit's own namespace. The classes of route a key
-# is judged on are `theater/screen:*` (every route of the screens and the tool), `theater/source:*` (the three
-# reads of a project's source), `theater/link-read:root` (the three reads of a linked title), `theater/link:*`
-# (the reads a share link's holder makes), `theater/filing:path` (a video or a subtitle filed by a path on this
+# is judged on are `theater/screen:*` (every route of the screens and the tool), `theater/link-read:root` (the
+# three reads of a linked title), `theater/link:*` (the reads a share link's holder makes), `theater/filing:path` (a video or a subtitle filed by a path on this
 # machine), `theater/health:root` and the console's own standing;
 # what a person holds on one title or playlist is the account service's relations on that member.
 
@@ -50,19 +49,6 @@ relation = "editor"
 object = "theater/filing:path"
 why = "The theater tool files a video or a subtitle by its path inside the account's own ground."
 
-# The project unit reads a person's titles as a source a project links.
-[[relation]]
-subject = "service:project"
-relation = "act_for"
-object = "theater/user:*"
-why = "The project unit reads the titles of the reader a project source names."
-
-[[relation]]
-subject = "service:project"
-relation = "viewer"
-object = "theater/source:*"
-why = "The project unit finds, resolves and reads a title of the reader's."
-
 # What attaches (bmo-app-sdk's docs/attach.md): any registered unit reads the titles of the reader it names.
 [[relation]]
 subject = "service:*"
@@ -70,18 +56,12 @@ relation = "viewer"
 object = "theater/link-read:root"
 why = "Any registered unit finds, resolves and reads a title of the reader's to link it."
 
-# Every signed-in person uses the screens, has their titles read as a project's source and files by path.
+# Every signed-in person uses the screens, and files by path.
 [[relation]]
 subject = "user:*"
 relation = "editor"
 object = "theater/screen:*"
 why = "Every signed-in person uses the screens; what they reach is judged on each title and playlist."
-
-[[relation]]
-subject = "user:*"
-relation = "viewer"
-object = "theater/source:*"
-why = "Every signed-in person links their own titles to a project."
 
 [[relation]]
 subject = "user:*"

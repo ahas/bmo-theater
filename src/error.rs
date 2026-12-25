@@ -23,7 +23,7 @@ pub const CODES: [(&str, u16, &str); 21] = [
     422,
     "a member route, a list or a position on a call that names no account",
   ),
-  ("no-text", 422, "a project source read of a thing that holds no text"),
+  ("no-text", 422, "a linked read of a thing that holds no text"),
   (
     "not-a-folder",
     422,

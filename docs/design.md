@@ -1,7 +1,6 @@
 # bmo-theater
 
-The theater keeps the platform's videos and shows them. Where bmo-artifact keeps documents of words and
-pictures, the theater keeps **titles** made of **episodes**: a series, a film, or an output the platform's
+The theater keeps the platform's videos and shows them: it keeps **titles** made of **episodes**: a series, a film, or an output the platform's
 agents made. Videos come in two ways and are seen the same way afterwards:
 
 - **Filed outputs.** A video an agent or a person made (an introduction, a report, a clip) is handed to the

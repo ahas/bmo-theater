@@ -1,4 +1,4 @@
-//! The theater as a project's source (`docs/api.md`, 「Linked titles」): the three reads answer the reader
+//! The theater's linked reads (`docs/api.md`, 「Linked titles」): the three reads answer the reader
 //! the service-token call names in `Owner-Key`, judged as that reader's own console call, and a title holds no text.
 
 use reqwest::Method;
@@ -30,27 +30,15 @@ async fn a_reader_finds_and_resolves_the_titles_they_read_and_nothing_of_another
   let as_reader = |reader: &'static str| [("Owner-Key", reader)];
 
   let (_, found_a) = service
-    .ask(
-      Method::GET,
-      "/project-source/find?kind=title&q=launch",
-      Some(TOKEN),
-      &as_reader(MEMBER_A),
-      None,
-    )
+    .ask(Method::GET, "/links/find?kind=title&q=launch", Some(TOKEN), &as_reader(MEMBER_A), None)
     .await;
   let (_, found_b) = service
-    .ask(
-      Method::GET,
-      "/project-source/find?kind=title&q=launch",
-      Some(TOKEN),
-      &as_reader(MEMBER_B),
-      None,
-    )
+    .ask(Method::GET, "/links/find?kind=title&q=launch", Some(TOKEN), &as_reader(MEMBER_B), None)
     .await;
   let (_, resolved) = service
     .ask(
       Method::POST,
-      "/project-source/resolve",
+      "/links/resolve",
       Some(TOKEN),
       &as_reader(MEMBER_B),
       Some(json!({ "refs": [mine, shared] })),
@@ -59,20 +47,14 @@ async fn a_reader_finds_and_resolves_the_titles_they_read_and_nothing_of_another
   let (read, refusal) = service
     .ask(
       Method::GET,
-      &format!("/project-source/read?ref={shared}"),
+      &format!("/links/read?ref={shared}"),
       Some(TOKEN),
       &as_reader(MEMBER_B),
       None,
     )
     .await;
   let (console, _) = service
-    .ask(
-      Method::GET,
-      "/project-source/find?kind=title",
-      Some(CONSOLE),
-      &[("Owner-Key", MEMBER_A)],
-      None,
-    )
+    .ask(Method::GET, "/links/find?kind=title", Some(CONSOLE), &[("Owner-Key", MEMBER_A)], None)
     .await;
 
   assert_eq!(found_a["items"].as_array().map(Vec::len), Some(2), "{found_a}");

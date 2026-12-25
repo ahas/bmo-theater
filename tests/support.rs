@@ -198,14 +198,13 @@ pub fn make_video(path: &Path) {
 /// The units' keys the stand-in knows, each naming its unit. `acting` holds `act_for` and no line of its own.
 pub const KEY_WEB: &str = "key-web";
 pub const KEY_AGENCY: &str = "key-agency";
-pub const KEY_PROJECT: &str = "key-project";
 pub const KEY_TESTBED: &str = "key-testbed";
 pub const KEY_ACTING: &str = "key-acting";
 /// A unit the account service knows and the theater's design names in no line.
 pub const KEY_OTHER: &str = "key-other";
 
 fn unit_of(key: &str) -> Option<&'static str> {
-  [KEY_WEB, KEY_AGENCY, KEY_PROJECT, KEY_TESTBED, KEY_ACTING, KEY_OTHER]
+  [KEY_WEB, KEY_AGENCY, KEY_TESTBED, KEY_ACTING, KEY_OTHER]
     .into_iter()
     .find(|known| *known == key)
     .and_then(|known| known.strip_prefix("key-"))

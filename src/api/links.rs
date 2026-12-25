@@ -1,7 +1,6 @@
 //! The titles another unit links (`docs/api.md`, 「Linked titles」): the three reads of bmo-app-sdk's attach
-//! contract, which also stand under the project source's base, each for the reader the call under the service
-//! token or a unit's key names in `Owner-Key`, judged as that reader's own console call would be: the titles the
-//! account service names the reader a viewer of.
+//! contract, each for the reader the call under the service token or a unit's key names in `Owner-Key`, judged as
+//! that reader's own console call would be: the titles the account service names the reader a viewer of.
 
 use axum::extract::rejection::QueryRejection;
 use axum::extract::{Query, State};
@@ -24,7 +23,7 @@ pub(crate) const ICON: &str = "i-material-symbols-movie-outline";
 /// The most a find answers.
 const FIND_MOST: i64 = 50;
 
-/// The reader a source call names: the service token or a unit's key, and `Owner-Key`, judged as the reader's own
+/// The reader a linked read names: the service token or a unit's key, and `Owner-Key`, judged as the reader's own
 /// console call would be.
 fn reader(app: &crate::app::App, headers: &HeaderMap) -> Answer<Caller> {
   if credential(&app.settings, headers)? == Credential::Console {

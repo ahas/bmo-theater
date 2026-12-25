@@ -28,7 +28,7 @@ key>`, one of three:
   relations the unit declares (`relations.toml`). The route's class is judged before the route: the share reads need
   `viewer` on `theater/link:*` and name no person; `/health` needs `viewer` on `theater/health:root`; the three
   `/links` reads need `viewer` on `theater/link-read:root`, asked of the key alone, the reader named in `Owner-Key`;
-  the three project-source reads need `viewer` on `theater/source:*`; every other route needs `viewer` for a `GET`
+  every other route needs `viewer` for a `GET`
   or `HEAD` and `editor` for anything else on `theater/screen:*`. All but the share reads and the health name the
   account in `Owner-Key`. For all of these but `/links`, the check is asked twice, both holding: the unit's own line
   on the object, and, for the person, that the unit acts for them (`act_for` on `theater/user:<id>`) and they hold
@@ -394,7 +394,6 @@ The theater attaches as bmo-app-sdk's `docs/attach.md` states: it offers the one
 three reads under `/links`, each taking the service token or a unit's key and the reader's account in
 `Owner-Key`, and each judged as that reader's own console call would be: the titles the account service names
 the reader a viewer of, and nothing else. A console call is refused 403. A title's reference is its id as text.
-The same reads also stand under `/project-source`, for bmo-project's source contract.
 
 | Method | Path | Does |
 |---|---|---|

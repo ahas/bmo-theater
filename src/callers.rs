@@ -16,8 +16,6 @@ use crate::relations::{self, EDITOR, VIEWER};
 
 /// Every route of the screens and the tool.
 pub const SCREENS: &str = "theater/screen:*";
-/// The three reads of a project's source.
-pub const SOURCES: &str = "theater/source:*";
 /// The three reads of a linked title, judged on the key alone.
 pub const LINK_READS: &str = "theater/link-read:root";
 /// The reads a share link's holder makes.
@@ -54,8 +52,6 @@ async fn judged(app: &App, key: &str, request: &Parts) -> Result<(), ApiError> {
     // The reader is named, and the key neither acts for them nor shares the line with them.
     person(&request.headers)?;
     (VIEWER, LINK_READS, None)
-  } else if path.starts_with("/project-source/") {
-    (VIEWER, SOURCES, Some(person(&request.headers)?))
   } else {
     (changing, SCREENS, Some(person(&request.headers)?))
   };

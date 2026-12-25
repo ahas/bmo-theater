@@ -7,8 +7,7 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
 use crate::support::{
-  CONSOLE, KEY_ACTING, KEY_AGENCY, KEY_OTHER, KEY_PROJECT, KEY_TESTBED, KEY_WEB, MEMBER_A, MEMBER_B,
-  Service, TOKEN, ids,
+  CONSOLE, KEY_ACTING, KEY_AGENCY, KEY_OTHER, KEY_TESTBED, KEY_WEB, MEMBER_A, MEMBER_B, Service, TOKEN, ids,
 };
 
 const KEY_UNKNOWN: &str = "key-unknown";
@@ -46,7 +45,7 @@ async fn a_key_with_no_line_on_a_route_or_no_account_named_is_refused() {
   let person = [("Owner-Key", MEMBER_A)];
 
   // Acting for the person is not enough: the unit holds the route's own line, or the call is refused.
-  for key in [KEY_PROJECT, KEY_ACTING, KEY_TESTBED, KEY_UNKNOWN] {
+  for key in [KEY_ACTING, KEY_TESTBED, KEY_UNKNOWN] {
     assert_eq!(asked(&service, "/titles", key, &person).await.0, 403, "{key}");
   }
   for headers in [&[][..], &[("Owner-Key", "someone")]] {
@@ -55,16 +54,7 @@ async fn a_key_with_no_line_on_a_route_or_no_account_named_is_refused() {
   let (status, page) = asked(&service, "/titles", KEY_AGENCY, &person).await;
   assert_eq!((status, ids(&page)), (200, vec![title]), "{page}");
 
-  let (status, found) = asked(&service, "/project-source/find", KEY_PROJECT, &person).await;
-  assert_eq!((status, found["items"].as_array().map(Vec::len)), (200, Some(1)), "{found}");
-  let body = json!({ "refs": [title.to_string()] });
-  let (status, resolved) = service
-    .ask(Method::POST, "/project-source/resolve", Some(KEY_PROJECT), &person, Some(body))
-    .await;
-  assert_eq!((status, resolved["items"][0]["state"].as_str()), (200, Some("ok")), "{resolved}");
-  assert_eq!(asked(&service, "/project-source/find", KEY_AGENCY, &person).await.0, 403);
-  assert_eq!(asked(&service, "/project-source/find", KEY_PROJECT, &[]).await.0, 403);
-  assert_eq!(asked(&service, "/project-source/find", CONSOLE, &person).await.0, 403);
+  assert_eq!(asked(&service, "/project-source/find", KEY_AGENCY, &person).await.0, 404);
   service.stop().await;
 }
 
@@ -107,7 +97,7 @@ async fn a_unit_no_line_names_reads_the_named_readers_linked_titles_and_nothing_
   for headers in [&[][..], &[("Owner-Key", "someone")]] {
     assert_eq!(asked(&service, &find, KEY_OTHER, headers).await.0, 403, "{headers:?}");
   }
-  for path in ["/titles", "/project-source/find", "/health", "/shares/some-token"] {
+  for path in ["/titles", "/health", "/shares/some-token"] {
     assert_eq!(asked(&service, path, KEY_OTHER, &[("Owner-Key", MEMBER_A)]).await.0, 403, "{path}");
   }
   service.stop().await;

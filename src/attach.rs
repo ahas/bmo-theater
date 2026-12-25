@@ -8,7 +8,7 @@ use std::time::Duration;
 use bmo_app_attach::{Account, LinkKind, Offer};
 use serde_json::Value;
 
-use crate::api::source::{ICON, KIND};
+use crate::api::links::{ICON, KIND};
 use crate::declared::own_key;
 use crate::relations::AccountService;
 use crate::settings::Settings;

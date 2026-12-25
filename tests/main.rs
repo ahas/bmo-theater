@@ -1,6 +1,7 @@
 //! The crate's one test harness (bmo-chat's docs/conventions.md, 「Rust builds」): each file of tests a module
 //! of it, sharing the process.
 
+mod links;
 mod support;
 
 mod baseline;
@@ -18,7 +19,6 @@ mod relations;
 mod retry;
 mod scan;
 mod shares;
-mod source;
 mod subtitles;
 mod watching;
 mod work;
