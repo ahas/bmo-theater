@@ -256,6 +256,19 @@ dependencies = [
  "reqwest",
  "serde",
  "tokio",
+ "toml 0.9.12+spec-1.1.0",
+]
+
+[[package]]
+name = "bmo-app-events"
+version = "0.0.0"
+dependencies = [
+ "axum",
+ "futures-util",
+ "schemars",
+ "serde",
+ "serde_json",
+ "tokio",
 ]
 
 [[package]]
@@ -265,6 +278,34 @@ dependencies = [
  "serde",
  "serde_json",
  "toml 0.9.12+spec-1.1.0",
+]
+
+[[package]]
+name = "bmo-app-openapi"
+version = "0.0.0"
+dependencies = [
+ "schemars",
+ "serde_json",
+]
+
+[[package]]
+name = "bmo-app-settings"
+version = "0.0.0"
+dependencies = [
+ "config",
+ "serde",
+ "toml_edit",
+]
+
+[[package]]
+name = "bmo-app-tool"
+version = "0.0.0"
+dependencies = [
+ "bmo-app-transport",
+ "reqwest",
+ "schemars",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -309,11 +350,13 @@ dependencies = [
  "async-trait",
  "axum",
  "bmo-app-attach",
+ "bmo-app-events",
+ "bmo-app-openapi",
+ "bmo-app-settings",
  "bmo-app-transport",
  "bmo-chain",
  "bmo-console-face",
  "clap",
- "config",
  "dotenvy",
  "encoding_rs",
  "futures-util",
@@ -2558,6 +2601,7 @@ name = "theater-tool"
 version = "0.0.0"
 dependencies = [
  "axum",
+ "bmo-app-tool",
  "bmo-app-transport",
  "dotenvy",
  "reqwest",
@@ -2756,6 +2800,7 @@ dependencies = [
  "serde",
  "serde_spanned 0.6.9",
  "toml_datetime 0.6.11",
+ "toml_write",
  "winnow 0.7.15",
 ]
 
@@ -2767,6 +2812,12 @@ checksum = "baa693a8032d7e1cada7d0041e96126df243179ff061456783ac7f12bda4744c"
 dependencies = [
  "winnow 1.0.4",
 ]
+
+[[package]]
+name = "toml_write"
+version = "0.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5d99f8c9a7727884afe522e9bd5edbfc91a3312b36a77b5fb8926e4c31a41801"
 
 [[package]]
 name = "toml_writer"

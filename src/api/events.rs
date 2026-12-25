@@ -9,9 +9,10 @@ use std::time::Duration;
 use axum::extract::rejection::QueryRejection;
 use axum::extract::{Query, State};
 use axum::http::HeaderMap;
-use axum::response::sse::{Event as Sent, KeepAlive, Sse};
+use axum::response::sse::{KeepAlive, Sse};
 use axum::response::{IntoResponse, Json, Response};
-use futures_util::{StreamExt, stream};
+use bmo_app_events::sent;
+use futures_util::StreamExt;
 
 use super::{Answer, Shared, query};
 use crate::app::App;
@@ -23,14 +24,6 @@ use crate::wire::{EventsQuery, Page, StreamEvent};
 
 /// How often a comment line keeps a stream open.
 const KEEP_OPEN: Duration = Duration::from_secs(15);
-
-fn sent(event: &StreamEvent) -> Sent {
-  Sent::default()
-    .event(event.kind.clone())
-    .id(event.id.to_string())
-    .json_data(event)
-    .unwrap_or_else(|_| Sent::default().comment("an event that did not render"))
-}
 
 /// Who reads the events of one stream or page: the kinds asked for, the account's own events, and the members
 /// the account service names the reader a viewer of, each object asked once.
@@ -45,7 +38,7 @@ struct EventReader {
 impl EventReader {
   fn wanted(&self, record: &Record) -> bool {
     self.kinds.as_ref().is_none_or(|kinds| kinds.contains(&record.event.kind))
-      && record.account.as_ref().is_none_or(|account| Some(account) == self.account.as_ref())
+      && record.kept.account.as_ref().is_none_or(|account| Some(account) == self.account.as_ref())
   }
 
   /// The objects of `records` not yet asked, asked in one check.
@@ -54,7 +47,7 @@ impl EventReader {
     {
       let known = self.known.lock().map_err(|_| ApiError::failed("the event reader broke"))?;
       for record in records.iter().filter(|record| self.wanted(record)) {
-        if let Some(object) = &record.object
+        if let Some(object) = &record.kept.object
           && !known.contains_key(object)
           && !asked.contains(object)
         {
@@ -79,7 +72,7 @@ impl EventReader {
   /// Whether a record already learnt is read.
   fn known(&self, record: &Record) -> bool {
     self.wanted(record)
-      && match &record.object {
+      && match &record.kept.object {
         None => true,
         Some(object) => self.known.lock().is_ok_and(|known| known.get(object) == Some(&true)),
       }
@@ -137,36 +130,8 @@ pub async fn read(
     let items = records.into_iter().take(limit as usize).map(|record| record.event).collect();
     return Ok(Json(Page::<StreamEvent> { items, more }).into_response());
   }
-  let live = app.events.subscribe();
-  let backlog = match after {
-    Some(after) => {
-      let (records, is_gone) = app.events.after(after);
-      if is_gone {
-        return Err(gone());
-      }
-      records
-    }
-    None => Vec::new(),
-  };
-  let cursor = backlog
-    .last()
-    .map(|record| record.event.id)
-    .or(after)
-    .unwrap_or_else(|| app.events.latest());
-  let live = stream::unfold((live, cursor), |(mut live, cursor)| async move {
-    loop {
-      match live.recv().await {
-        Ok(record) if record.event.id > cursor => {
-          let id = record.event.id;
-          return Some((record, (live, id)));
-        }
-        Ok(_) | Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
-        Err(tokio::sync::broadcast::error::RecvError::Closed) => return None,
-      }
-    }
-  });
-  let stream = stream::iter(backlog)
-    .chain(live)
+  let live = app.events.follow(after).ok_or_else(gone)?;
+  let stream = live
     .filter(move |record| {
       let reader = Arc::clone(&reader);
       let record = record.clone();

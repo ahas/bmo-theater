@@ -3,9 +3,9 @@
 
 use std::collections::BTreeMap;
 
+pub use bmo_app_events::StreamEvent;
 use schemars::JsonSchema;
 use serde::{Deserialize, Deserializer, Serialize};
-use serde_json::Value;
 
 /// The moment now, in epoch milliseconds.
 pub fn now_ms() -> i64 {
@@ -751,13 +751,4 @@ pub struct EventsQuery {
   /// A page's size, 1 to 500; 50 where none.
   #[serde(default)]
   pub limit: Option<i64>,
-}
-
-/// One published event.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
-pub struct StreamEvent {
-  pub id: i64,
-  pub kind: String,
-  pub at: i64,
-  pub data: Value,
 }

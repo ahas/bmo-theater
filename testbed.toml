@@ -31,7 +31,7 @@ quick = ["layout", "dependencies", "language", "personal-data", "cargo-profile",
 # A file the ledger does not name is allowed none, and a settle lowers the ledger to what each file holds now
 # (the testbed's docs/checks.md, the language check).
 language_ledger = "language-ledger.json"
-base_libraries = ["bmo-app-attach", "bmo-app-transport", "bmo-chain", "bmo-chat", "bmo-chat-client", "bmo-console-face", "bmo-ui"]
+base_libraries = ["bmo-app-attach", "bmo-app-events", "bmo-app-openapi", "bmo-app-settings", "bmo-app-tool", "bmo-app-transport", "bmo-chain", "bmo-chat", "bmo-chat-client", "bmo-console-face", "bmo-ui"]
 
 # The repository whose root holds the shared versions the manifests and the lock hold to.
 [check.shared_versions]

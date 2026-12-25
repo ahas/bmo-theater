@@ -1344,7 +1344,7 @@
         "type": "object"
       },
       "StreamEvent": {
-        "description": "One published event.",
+        "description": "One event the service publishes.",
         "properties": {
           "at": {
             "format": "int64",

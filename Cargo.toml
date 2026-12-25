@@ -16,10 +16,15 @@ axum = { version = "0.8.9", features = ["macros", "multipart", "ws"] }
 bmo-chain = { path = "../../base/chat/chain" }
 # The client the service states its attachment through.
 bmo-app-attach = { path = "../../base/app-sdk/crates/attach" }
+# The shared pieces every service takes: the event window, the API document's parts, the settings and their files
+# and the tool program's protocol.
+bmo-app-events = { path = "../../base/app-sdk/crates/events" }
+bmo-app-openapi = { path = "../../base/app-sdk/crates/openapi" }
+bmo-app-settings = { path = "../../base/app-sdk/crates/settings" }
+bmo-app-tool = { path = "../../base/app-sdk/crates/tool" }
 # The road between units of one machine: the socket beside a port.
 bmo-app-transport = { path = "../../base/app-sdk/crates/transport" }
 clap = { version = "4.6.7", features = ["derive", "env"] }
-config = { version = "0.15", default-features = false, features = ["toml"] }
 dotenvy = "0.15.7"
 encoding_rs = "0.8.42"
 futures-util = "0.3.34"
@@ -55,6 +60,12 @@ test = false
 [dependencies]
 # The console face's question of whether a key is the console's is an async trait.
 async-trait.workspace = true
+# The window of the events the service publishes and its live tail.
+bmo-app-events.workspace = true
+# The parts of the API document alike in every service.
+bmo-app-openapi.workspace = true
+# The layered read of the settings and the tool's env file.
+bmo-app-settings.workspace = true
 # The attachment stated to the account service as the service serves.
 bmo-app-attach.workspace = true
 # The routes the service answers on, an upload's parts among them.
@@ -67,8 +78,6 @@ bmo-console-face = { path = "../../base/chat/console-face" }
 bmo-chain.workspace = true
 # The binary's command line.
 clap.workspace = true
-# The settings: the built-in defaults, the deployment's files and the environment, layered in that order.
-config.workspace = true
 # The env files other units write under the data root, naming their roads.
 dotenvy.workspace = true
 # A subtitle file written in UTF-16 or in the Korean code page, read as text.

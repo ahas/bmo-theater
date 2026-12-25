@@ -5,7 +5,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::ground::Acting;
-use super::{Answer, Reach, call};
+use super::{Answer, Reach, call, reading};
 
 /// `theater_titles`: the titles a realm, a kind and a part of the name leave.
 pub(super) async fn titles(service: &Reach<'_>, arguments: &Value) -> Result<Answer, String> {
@@ -24,7 +24,7 @@ pub(super) async fn titles(service: &Reach<'_>, arguments: &Value) -> Result<Ans
     .as_array()
     .map(|items| items.iter().map(title_line).collect())
     .unwrap_or_default();
-  Ok(Answer::reading(lines, page))
+  Ok(reading(lines, page))
 }
 
 /// `theater_show`: a title with its episodes, or an episode with its subtitles.
@@ -39,7 +39,7 @@ pub(super) async fn show(service: &Reach<'_>, arguments: &Value) -> Result<Answe
     lines.extend(episodes["items"].as_array().into_iter().flatten().map(episode_line));
     let mut structured = title.clone();
     structured["episodes"] = episodes["items"].clone();
-    return Ok(Answer::reading(lines, structured));
+    return Ok(reading(lines, structured));
   }
   let id =
     needed(arguments, "episodeId").map_err(|_| "titleId or episodeId names what to show".to_owned())?;
@@ -57,7 +57,7 @@ pub(super) async fn show(service: &Reach<'_>, arguments: &Value) -> Result<Answe
   }
   let mut structured = episode.clone();
   structured["subtitles"] = subtitles["items"].clone();
-  Ok(Answer::reading(lines, structured))
+  Ok(reading(lines, structured))
 }
 
 /// `theater_file`: a local video filed under a title, shared where asked.
@@ -85,7 +85,7 @@ pub(super) async fn file(
     }
     structured["share"] = share;
   }
-  Ok(Answer::reading(lines, structured))
+  Ok(reading(lines, structured))
 }
 
 /// `theater_work_rename`: a work's name, and its label where one is given.
@@ -97,7 +97,7 @@ pub(super) async fn work_rename(service: &Reach<'_>, arguments: &Value) -> Resul
     body["label"] = json!(label);
   }
   let episode = call(service, Method::PATCH, &format!("/episodes/{id}"), &[], Some(&body)).await?;
-  Ok(Answer::reading(vec![format!("Renamed work {id}."), episode_line(&episode)], episode))
+  Ok(reading(vec![format!("Renamed work {id}."), episode_line(&episode)], episode))
 }
 
 /// `theater_work_move`: a work moved under a title, or added to a playlist.
@@ -107,7 +107,7 @@ pub(super) async fn work_move(service: &Reach<'_>, arguments: &Value) -> Result<
     (Some(title_id), None) => {
       let body = json!({ "titleId": title_id });
       let episode = call(service, Method::PATCH, &format!("/episodes/{id}"), &[], Some(&body)).await?;
-      Ok(Answer::reading(
+      Ok(reading(
         vec![format!("Moved work {id} under title {title_id}."), episode_line(&episode)],
         episode,
       ))
@@ -116,7 +116,7 @@ pub(super) async fn work_move(service: &Reach<'_>, arguments: &Value) -> Result<
       let body = json!({ "episodeIds": [id] });
       let playlist =
         call(service, Method::POST, &format!("/playlists/{playlist_id}/items"), &[], Some(&body)).await?;
-      Ok(Answer::reading(
+      Ok(reading(
         vec![format!("Added work {id} to playlist {playlist_id}."), playlist_line(&playlist)],
         playlist,
       ))
@@ -129,7 +129,7 @@ pub(super) async fn work_move(service: &Reach<'_>, arguments: &Value) -> Result<
 pub(super) async fn work_delete(service: &Reach<'_>, arguments: &Value) -> Result<Answer, String> {
   let id = needed(arguments, "episodeId")?;
   call(service, Method::DELETE, &format!("/episodes/{id}"), &[], None).await?;
-  Ok(Answer::reading(vec![format!("Deleted work {id}.")], json!({ "id": id })))
+  Ok(reading(vec![format!("Deleted work {id}.")], json!({ "id": id })))
 }
 
 /// `theater_playlist_remove`: a work taken out of a playlist, at the place named where one is.
@@ -162,7 +162,7 @@ pub(super) async fn playlist_remove(service: &Reach<'_>, arguments: &Value) -> R
     Some(&json!({ "episodeIds": remaining })),
   )
   .await?;
-  Ok(Answer::reading(
+  Ok(reading(
     vec![
       format!("Removed work {episode_id} from playlist {playlist_id}."),
       playlist_line(&changed),
@@ -191,7 +191,7 @@ pub(super) async fn subtitle_add(
     subtitle["language"].as_str().unwrap_or(""),
     subtitle["cueCount"]
   );
-  Ok(Answer::reading(vec![line], subtitle))
+  Ok(reading(vec![line], subtitle))
 }
 
 /// `theater_playlist_make`.
@@ -203,7 +203,7 @@ pub(super) async fn playlist_make(service: &Reach<'_>, arguments: &Value) -> Res
     "episodeIds": arguments.get("episodeIds").cloned().unwrap_or(json!([])),
   });
   let playlist = call(service, Method::POST, "/playlists", &[], Some(&body)).await?;
-  Ok(Answer::reading(vec![playlist_line(&playlist)], playlist))
+  Ok(reading(vec![playlist_line(&playlist)], playlist))
 }
 
 /// `theater_playlist_add`.
@@ -214,7 +214,7 @@ pub(super) async fn playlist_add(service: &Reach<'_>, arguments: &Value) -> Resu
     body["at"] = json!(at);
   }
   let playlist = call(service, Method::POST, &format!("/playlists/{id}/items"), &[], Some(&body)).await?;
-  Ok(Answer::reading(vec![playlist_line(&playlist)], playlist))
+  Ok(reading(vec![playlist_line(&playlist)], playlist))
 }
 
 /// `theater_progress`: how far a playlist or a title is watched.
@@ -246,7 +246,7 @@ pub(super) async fn progress(service: &Reach<'_>, arguments: &Value) -> Result<A
       clock(item["durationMs"].as_i64())
     ));
   }
-  Ok(Answer::reading(lines, progress))
+  Ok(reading(lines, progress))
 }
 
 /// `theater_burn`: a burn started.
@@ -265,7 +265,7 @@ pub(super) async fn burn(service: &Reach<'_>, arguments: &Value) -> Result<Answe
     "Burn {} started; the burned video is filed as a clip under the same title when it ends.",
     burn["id"]
   );
-  Ok(Answer::reading(vec![line], burn))
+  Ok(reading(vec![line], burn))
 }
 
 /// The body a path is filed with: the path, and each of `fields` the arguments hold words for.

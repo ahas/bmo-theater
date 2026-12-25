@@ -5,17 +5,16 @@
 //! (`ground`).
 
 use std::collections::BTreeMap;
-use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
-use serde::{Deserialize, Serialize};
+pub use bmo_app_tool::route::Answer;
+pub use bmo_app_tool::{DATA_ROOT_VARIABLE, PROTOCOL};
+use bmo_app_tool::route;
+use serde::Deserialize;
 use serde_json::{Value, json};
 
 mod entries;
 pub mod ground;
-
-/// The protocol version every manifest and every handed object names.
-pub const PROTOCOL: u32 = 1;
 
 /// The entries this executable answers, as its manifest declares them.
 pub const ENTRIES: [&str; 12] = [
@@ -33,8 +32,6 @@ pub const ENTRIES: [&str; 12] = [
   "theater_burn",
 ];
 
-/// The data root handed in the record's variables.
-pub const DATA_ROOT_VARIABLE: &str = "BMO_DATA_DIR";
 /// The env file under the data root the service's address and token are read from.
 pub const ENV_FILE: &str = "env/theater.env";
 /// The tool host's key under the data root, one for every agency process.
@@ -43,14 +40,10 @@ pub const IDENTITY_FILE: &str = "env/identity/agency.token";
 /// One session's record, as much of it as the tool reads. The record's account is not among them: whom a
 /// call acts for, and which folders are its own, is the receiver's answer for the turn the call names
 /// (`ground`).
-#[derive(Clone, Debug, Default, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Session {
-  #[serde(default)]
-  pub variables: BTreeMap<String, String>,
-  #[serde(default)]
-  pub labels: Labels,
-}
+pub type Session = route::Session<Labels>;
+
+/// One call handed by the host.
+pub type Handed = route::Handed<Labels>;
 
 /// The session's labels, as much of them as the tool reads.
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -60,56 +53,13 @@ pub struct Labels {
   pub place: Option<PathBuf>,
 }
 
-/// One call handed by the host.
-#[derive(Clone, Debug, Deserialize)]
-pub struct Handed {
-  pub protocol: u32,
-  #[serde(default)]
-  pub entry: String,
-  #[serde(default)]
-  pub arguments: Value,
-  #[serde(default)]
-  pub session: Session,
-}
-
-/// The host's tool result.
-#[derive(Clone, Debug, PartialEq, Serialize)]
-pub struct Answer {
-  pub content: Vec<Value>,
-  #[serde(rename = "isError")]
-  pub is_error: bool,
-  #[serde(rename = "structuredContent", skip_serializing_if = "Option::is_none")]
-  pub structured: Option<Value>,
-}
-
-impl Answer {
-  /// Lines a person reads, and the value a program reads beside them.
-  pub fn reading(lines: Vec<String>, structured: Value) -> Self {
-    let text = if lines.is_empty() { "Nothing stands there.".to_owned() } else { lines.join("\n") };
-    Self {
-      content: vec![json!({ "type": "text", "text": text })],
-      is_error: false,
-      structured: Some(structured),
-    }
-  }
-
-  /// A failure saying why in English.
-  pub fn refusal(why: impl Into<String>) -> Self {
-    Self {
-      content: vec![json!({ "type": "text", "text": why.into() })],
-      is_error: true,
-      structured: None,
-    }
-  }
-
-  /// The text the answer carries.
-  pub fn text(&self) -> String {
-    self
-      .content
-      .iter()
-      .filter_map(|piece| piece["text"].as_str())
-      .collect::<Vec<_>>()
-      .join("\n")
+/// Lines a person reads, and the value a program reads beside them.
+fn reading(lines: Vec<String>, structured: Value) -> Answer {
+  let text = if lines.is_empty() { "Nothing stands there.".to_owned() } else { lines.join("\n") };
+  Answer {
+    content: vec![json!({ "type": "text", "text": text })],
+    is_error: false,
+    structured: Some(structured),
   }
 }
 
@@ -290,28 +240,11 @@ async fn answered(handed: &Handed, service: &Service) -> Result<Answer, String> 
 
 /// The one call this process was handed, answered on standard output.
 pub async fn run() -> std::process::ExitCode {
-  let mut text = String::new();
-  let handed: Result<Handed, String> = std::io::stdin()
-    .lock()
-    .read_to_string(&mut text)
-    .map_err(|why| format!("the call could not be read: {why}"))
-    .and_then(|_| serde_json::from_str(&text).map_err(|why| format!("the call does not read: {why}")));
-  let answer = match handed {
-    Ok(handed) if handed.protocol != PROTOCOL => {
-      Answer::refusal(format!("protocol {} is not spoken", handed.protocol))
-    }
-    Ok(handed) => match service(&handed.session) {
+  route::run(|handed: Handed| async move {
+    match service(&handed.session) {
       Ok(service) => answer(&handed, &service).await,
       Err(why) => Answer::refusal(why),
-    },
-    Err(why) => Answer::refusal(why),
-  };
-  let text = serde_json::to_string(&answer).unwrap_or_default();
-  match std::io::stdout().lock().write_all(text.as_bytes()) {
-    Ok(()) => std::process::ExitCode::SUCCESS,
-    Err(why) => {
-      eprintln!("the answer could not be written: {why}");
-      std::process::ExitCode::FAILURE
     }
-  }
+  })
+  .await
 }
