@@ -15,4 +15,4 @@ category = "design-media"
 [contributes]
 apps = ["theater"]
 tools = ["theater"]
-memory_packs = ["theater.when"]
+memory_packs = ["theater.when", "theater.job-video"]

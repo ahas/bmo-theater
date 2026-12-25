@@ -1,4 +1,4 @@
-# This service's standing line in every agent's brain: when to reach for it. How its tools are called is
+# This service's standing lines in every agent's brain: when to reach for it. How its tools are called is
 # their manuals', handed with a tool's first call in a session.
 held_by = "theater"
 
@@ -8,3 +8,9 @@ type = "tip"
 situations = ["a video file, a share, a playlist or progress"]
 always = true
 text = "Use bmo/theater_*; give a room a video by filing it with share true and sending the link."
+
+[[memory]]
+key = "theater.job-video"
+type = "tip"
+text = "In a job, file a finished video with bmo/theater_file at the quality the item asks, with no size limit of its own, and `share` true; give the room the item names the theater's link with a caption of one line saying what it is. Only where the item asks for the file itself in a room, send an MP4 under 50 MiB, since the rooms' chat services refuse more, cut by bitrate before content; the larger master stays in the theater and the report names it."
+situations = ["a job has finished making a video", "handing over a rendered film for an item", "sending a room the video a job produced"]
