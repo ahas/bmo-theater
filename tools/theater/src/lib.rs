@@ -7,9 +7,9 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+use bmo_app_tool::route;
 pub use bmo_app_tool::route::Answer;
 pub use bmo_app_tool::{DATA_ROOT_VARIABLE, PROTOCOL};
-use bmo_app_tool::route;
 use serde::Deserialize;
 use serde_json::{Value, json};
 

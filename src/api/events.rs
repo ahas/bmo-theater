@@ -38,7 +38,11 @@ struct EventReader {
 impl EventReader {
   fn wanted(&self, record: &Record) -> bool {
     self.kinds.as_ref().is_none_or(|kinds| kinds.contains(&record.event.kind))
-      && record.kept.account.as_ref().is_none_or(|account| Some(account) == self.account.as_ref())
+      && record
+        .kept
+        .account
+        .as_ref()
+        .is_none_or(|account| Some(account) == self.account.as_ref())
   }
 
   /// The objects of `records` not yet asked, asked in one check.

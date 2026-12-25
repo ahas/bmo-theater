@@ -102,7 +102,8 @@ impl Settings {
   /// The data root where the home is `home`.
   pub fn data_root_in(&self, home: Option<std::ffi::OsString>) -> Result<PathBuf, String> {
     shared::data_root_of(&self.server.data_root, home).map_err(|_| {
-      "no data root is named: set [server] data_root, or HOME so the conventional one under it stands".to_owned()
+      "no data root is named: set [server] data_root, or HOME so the conventional one under it stands"
+        .to_owned()
     })
   }
 
