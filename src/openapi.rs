@@ -241,6 +241,7 @@ fn range_headers() -> Vec<Value> {
   ]
 }
 
+#[allow(clippy::too_many_arguments)]
 fn route(
   method: &'static str,
   path: &'static str,
