@@ -1,6 +1,6 @@
 import { computed, ref } from "vue";
+import { Refusal, Unreachable } from "bmo-ui/app/domain/relay-failure";
 
-import { Refusal, Unreachable } from "./api";
 import { moved, removedAt } from "./order";
 
 import type { TheaterApi } from "./api";

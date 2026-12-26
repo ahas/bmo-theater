@@ -1,3 +1,6 @@
+import { sorted } from "bmo-ui/app/domain/relay-failure";
+
+import type { Call } from "bmo-ui/app/domain/relay-failure";
 import type { Burn, Episode, Grant, Library, ListPage, Permission, Playlist, Position, Progress, Realm, Scan, Share, Subtitle, Title, TitleOrder } from "../../shared/types";
 
 // The screens' calls to the theater service, each at the path the service's own API writes it (`docs/api.md`).
@@ -5,43 +8,11 @@ import type { Burn, Episode, Grant, Library, ListPage, Permission, Playlist, Pos
 // this module names no address and no fetcher. An upload that reports how far it has come is handed the same
 // way, as a sender.
 
-export type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
-
-export type Call = <T>(path: string, options?: { method?: Method; body?: unknown; query?: Record<string, string> }) => Promise<T>;
-
 /** Sends a form to a path and answers what the service answered, telling `progress` the bytes sent so far. */
 export type Send = <T>(path: string, form: FormData, progress: (sent: number, total: number) => void) => Promise<T>;
 
-/** A call the service answered with a refusal: its status and its code (`docs/api.md`, 「Codes」). */
-export class Refusal extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: string,
-    message: string
-  ) {
-    super(message);
-  }
-}
-
-/** A call that never reached the service: the network, not the service, said no. */
-export class Unreachable extends Error {}
-
-// What a fetcher threw, sorted into a refusal the service gave and a call that never landed.
-export function sorted(error: unknown): Error {
-  if (error instanceof Refusal || error instanceof Unreachable) return error;
-
-  const failed = error as { response?: { status?: number }; status?: number; statusCode?: number; data?: { code?: unknown; error?: unknown } } | null;
-  const status = failed?.response?.status ?? failed?.statusCode ?? failed?.status;
-
-  if (typeof status === "number" && status > 0) {
-    const code = typeof failed?.data?.code === "string" ? failed.data.code : "failed";
-    const message = typeof failed?.data?.error === "string" ? failed.data.error : String(status);
-
-    return new Refusal(status, code, message);
-  }
-
-  return new Unreachable(error instanceof Error ? error.message : String(error));
-}
+// Any status the service answered is its refusal; only a call with no answer is one that never landed.
+const UNREACHABLE: readonly number[] = [];
 
 /** Where a member's own path stands under the service. */
 export const paths = {
@@ -111,7 +82,7 @@ export function createTheaterApi(call: Call, send: Send): TheaterApi {
     try {
       return await call<T>(path, options);
     } catch (error) {
-      throw sorted(error);
+      throw sorted(error, UNREACHABLE);
     }
   }
 
@@ -119,7 +90,7 @@ export function createTheaterApi(call: Call, send: Send): TheaterApi {
     try {
       return await send<T>(path, form, progress);
     } catch (error) {
-      throw sorted(error);
+      throw sorted(error, UNREACHABLE);
     }
   }
 

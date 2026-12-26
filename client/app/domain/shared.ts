@@ -1,4 +1,4 @@
-import { Refusal, Unreachable } from "./api";
+import { Refusal, Unreachable } from "bmo-ui/app/domain/relay-failure";
 
 import type { SharedReads } from "./api";
 import type { Episode, Playlist, Share } from "../../shared/types";

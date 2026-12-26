@@ -1,6 +1,7 @@
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
+import { Refusal } from "bmo-ui/app/domain/relay-failure";
 
-import { Refusal, createTheaterApi } from "../app/domain/api";
+import { createTheaterApi } from "../app/domain/api";
 import { readShared, sharedFailure } from "../app/domain/shared";
 import { createTheaterStore, refusalWord } from "../app/domain/store";
 import { episode, playlist, startStandIn, title, unreachable } from "./stand-in";

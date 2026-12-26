@@ -8,7 +8,7 @@ import { browserSend } from "../domain/upload";
 import { createAppComposable } from "./shared";
 
 import type { RelayOptions } from "bmo-ui/app/domain/relay";
-import type { Call } from "../domain/api";
+import type { Call } from "bmo-ui/app/domain/relay-failure";
 import type { Episode, Title } from "../../shared/types";
 
 // What the screens hold of the theater, read and written through the console's relay to the theater service,

@@ -1,6 +1,7 @@
 import { ofetch } from "ofetch";
 
-import type { Call, Send } from "../app/domain/api";
+import type { Call } from "bmo-ui/app/domain/relay-failure";
+import type { Send } from "../app/domain/api";
 import type { Burn, Episode, Grant, Library, Permission, Playlist, Position, Progress, Realm, Share, Subtitle, Title } from "../shared/types";
 
 // A stand-in of the theater service's routes the screens call (`docs/api.md`), served on the loopback for the
