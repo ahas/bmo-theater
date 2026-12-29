@@ -25,13 +25,21 @@ dir = "tools"
 # The sweeps that read the tree before anything runs: the README's folder table, the dependencies the manifests
 # name, the letters outside Latin each code file may hold, the personal data no file may hold, the build
 # profiles and the shared versions.
-quick = ["layout", "dependencies", "language", "personal-data", "cargo-profile", "shared-versions"]
+quick = ["layout", "dependencies", "language", "personal-data", "cargo-profile", "shared-versions", "rules"]
 # The language ledger holds the one file that cannot do without a letter outside Latin: tests/subtitles.rs
 # reads a subtitle back in the encoding its bytes carry, and the legacy Korean encoding carries only Korean.
 # A file the ledger does not name is allowed none, and a settle lowers the ledger to what each file holds now
 # (the testbed's docs/checks.md, the language check).
 language_ledger = "language-ledger.json"
 base_libraries = ["bmo-app-attach", "bmo-app-events", "bmo-app-openapi", "bmo-app-settings", "bmo-app-tool", "bmo-app-transport", "bmo-chain", "bmo-chat", "bmo-chat-client", "bmo-console-face", "bmo-ui"]
+
+# The Korean word for a room is the one bmo-web's WORDING.md names; the two older words are refused.
+[[check.rule]]
+id = "korean-room-word"
+files = ["**/ko.json", "**/ko.toml", "**/ko.yaml", "**/ko/**", "README.ko.md"]
+except = ["**/vendor/**", "**/tests/**", "**/fixtures/**"]
+line = '\x{CC44}\x{D305}\x{BC29}|(^|[^\p{Hangul}])\x{BC29}($|[^\x{BC95}\x{C2DD}\x{D5A5}\x{C9C0}\x{C5B8}\x{AE08}\x{BB38}\x{C548}\x{CE68}\x{C1A1}\x{C5B4}\x{D574}])'
+why = "Write the room as bmo-web's WORDING.md names it in Korean."
 
 # The repository whose root holds the shared versions the manifests and the lock hold to.
 [check.shared_versions]
