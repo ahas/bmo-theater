@@ -7,7 +7,7 @@
         <div class="flex h-11 items-center gap-3"><SkeletonLine size="base" width="w-1/2" /></div>
       </ContentSkeleton>
 
-      <p v-else-if="!list.length" class="text-sm text-muted">{{ $t("theater.message.no_subtitles") }}</p>
+      <EmptyState v-else-if="!list.length" :text="$t('theater.message.no_subtitles')" />
 
       <ul v-else class="flex flex-col">
         <li v-for="subtitle in list" :key="subtitle.id" class="flex min-h-11 items-center gap-2">
@@ -58,6 +58,7 @@
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import ContentSkeleton from "bmo-ui/app/components/ContentSkeleton.vue";
+import EmptyState from "bmo-ui/app/components/EmptyState.vue";
 import IconButton from "bmo-ui/app/components/IconButton.vue";
 import SettingsDialog from "bmo-ui/app/components/SettingsDialog.vue";
 import SkeletonLine from "bmo-ui/app/components/SkeletonLine.vue";

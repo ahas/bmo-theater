@@ -31,7 +31,7 @@
 
         <EpisodeRowsSkeleton v-if="!playlist || !itemsRead" poster-width="w-20" :rows="Math.min(6, Math.max(1, playlist?.episodeIds.length ?? 3))" />
 
-        <p v-else-if="!items.length" class="px-4 pb-4 text-base text-muted">{{ $t("theater.message.playlist_empty") }}</p>
+        <EmptyState v-else-if="!items.length" :text="$t('theater.message.playlist_empty')" class="px-4 pb-4" />
 
         <MovingList v-else class="flex flex-col pb-4" :aria-label="$t('theater.label.episodes')">
           <EpisodeRow
@@ -89,6 +89,7 @@ import { computed, nextTick, ref, watch } from "vue";
 import { navigateTo, useRoute } from "nuxt/app";
 import { useI18n } from "vue-i18n";
 import ActionGroup from "bmo-ui/app/components/ActionGroup.vue";
+import EmptyState from "bmo-ui/app/components/EmptyState.vue";
 import IconButton from "bmo-ui/app/components/IconButton.vue";
 import MovingList from "bmo-ui/app/components/MovingList.vue";
 import ShareDialog from "bmo-ui/app/components/ShareDialog.vue";

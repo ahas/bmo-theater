@@ -23,8 +23,8 @@
         </div>
       </ContentSkeleton>
 
-      <div v-else-if="empty" class="flex flex-wrap items-center gap-x-4 gap-y-2 p-4">
-        <p class="text-base text-muted">{{ $t(realm === "mine" ? "theater.message.no_titles_mine" : "theater.message.no_titles_organization") }}</p>
+      <div v-else-if="empty" class="flex flex-col items-center gap-2 p-4">
+        <EmptyState :text="$t(realm === 'mine' ? 'theater.message.no_titles_mine' : 'theater.message.no_titles_organization')" />
         <UButton color="neutral" variant="outline" icon="i-material-symbols-upload" :label="$t('theater.action.upload_video')" @click="uploading = true" />
       </div>
 
@@ -66,6 +66,7 @@ import { useI18n } from "vue-i18n";
 import CardRow from "bmo-ui/app/components/CardRow.vue";
 import ContentSkeleton from "bmo-ui/app/components/ContentSkeleton.vue";
 import CreateButton from "bmo-ui/app/components/CreateButton.vue";
+import EmptyState from "bmo-ui/app/components/EmptyState.vue";
 import SkeletonBar from "bmo-ui/app/components/SkeletonBar.vue";
 import SkeletonLine from "bmo-ui/app/components/SkeletonLine.vue";
 import { LANDSCAPE, SQUARE } from "bmo-ui/app/domain/artwork";

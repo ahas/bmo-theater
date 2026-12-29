@@ -26,7 +26,7 @@
         </div>
       </ContentSkeleton>
 
-      <p v-else-if="!shown.length" class="p-4 text-base text-muted">{{ $t(realm === "mine" ? "theater.message.no_titles_mine" : "theater.message.no_titles_organization") }}</p>
+      <EmptyState v-else-if="!shown.length" :text="$t(realm === 'mine' ? 'theater.message.no_titles_mine' : 'theater.message.no_titles_organization')" class="p-4" />
 
       <ul v-else :class="GRID" :aria-label="heading">
         <li v-for="title in shown" :key="title.id" class="min-w-0">
@@ -43,6 +43,7 @@ import { navigateTo, useRoute } from "nuxt/app";
 import { useI18n } from "vue-i18n";
 import ContentSkeleton from "bmo-ui/app/components/ContentSkeleton.vue";
 import ChoiceSelect from "bmo-ui/app/components/ChoiceSelect.vue";
+import EmptyState from "bmo-ui/app/components/EmptyState.vue";
 import IconButton from "bmo-ui/app/components/IconButton.vue";
 import SkeletonBar from "bmo-ui/app/components/SkeletonBar.vue";
 import SkeletonLine from "bmo-ui/app/components/SkeletonLine.vue";

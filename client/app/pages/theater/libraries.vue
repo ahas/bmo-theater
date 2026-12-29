@@ -14,7 +14,7 @@
         <div class="flex flex-col gap-1 px-4 py-2"><SkeletonLine size="base" width="w-1/3" /><SkeletonLine width="w-2/3" /><SkeletonLine width="w-1/4" /></div>
       </ContentSkeleton>
 
-      <p v-else-if="!libraries.length" class="p-4 text-base text-muted">{{ $t("theater.message.no_libraries") }}</p>
+      <EmptyState v-else-if="!libraries.length" :text="$t('theater.message.no_libraries')" class="p-4" />
 
       <MovingList v-else class="flex flex-col py-2" :aria-label="$t('theater.label.libraries')">
         <li v-for="library in libraries" :key="library.id" class="flex min-w-0 items-center gap-2 px-4 py-2">
@@ -47,6 +47,7 @@
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import ContentSkeleton from "bmo-ui/app/components/ContentSkeleton.vue";
+import EmptyState from "bmo-ui/app/components/EmptyState.vue";
 import IconButton from "bmo-ui/app/components/IconButton.vue";
 import CreateButton from "bmo-ui/app/components/CreateButton.vue";
 import MovingList from "bmo-ui/app/components/MovingList.vue";

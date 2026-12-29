@@ -16,7 +16,7 @@
         </div>
       </ContentSkeleton>
 
-      <p v-else-if="!shown.length" class="p-4 text-base text-muted">{{ $t("theater.message.no_playlists") }}</p>
+      <EmptyState v-else-if="!shown.length" :text="$t('theater.message.no_playlists')" class="p-4" />
 
       <MovingList v-else class="flex flex-col py-2" :aria-label="$t('theater.label.playlists')">
         <li v-for="playlist in shown" :key="playlist.id" class="flex min-w-0 items-center gap-2 px-2 sm:px-4">
@@ -51,6 +51,7 @@ import { navigateTo } from "nuxt/app";
 import { useI18n } from "vue-i18n";
 import ContentSkeleton from "bmo-ui/app/components/ContentSkeleton.vue";
 import CreateButton from "bmo-ui/app/components/CreateButton.vue";
+import EmptyState from "bmo-ui/app/components/EmptyState.vue";
 import IconButton from "bmo-ui/app/components/IconButton.vue";
 import MovingList from "bmo-ui/app/components/MovingList.vue";
 import ShareDialog from "bmo-ui/app/components/ShareDialog.vue";

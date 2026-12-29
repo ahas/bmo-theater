@@ -67,7 +67,7 @@
 
         <EpisodeRowsSkeleton v-if="episodeList === null" list-class="flex flex-col pt-4" :rows="Math.min(6, Math.max(1, title?.episodeCount ?? 3))" />
 
-        <p v-else-if="!episodeList.length" class="p-4 text-base text-muted">{{ $t("theater.message.no_episodes") }}</p>
+        <EmptyState v-else-if="!episodeList.length" :text="$t('theater.message.no_episodes')" class="p-4" />
 
         <template v-else-if="listed">
           <section v-if="shown" :aria-label="shown.name($t)" class="pt-4">
@@ -115,6 +115,7 @@ import ActionGroup from "bmo-ui/app/components/ActionGroup.vue";
 import ArtworkFrame from "bmo-ui/app/components/ArtworkFrame.vue";
 import ChoiceSelect from "bmo-ui/app/components/ChoiceSelect.vue";
 import CreateButton from "bmo-ui/app/components/CreateButton.vue";
+import EmptyState from "bmo-ui/app/components/EmptyState.vue";
 import IconButton from "bmo-ui/app/components/IconButton.vue";
 import ShareDialog from "bmo-ui/app/components/ShareDialog.vue";
 import SkeletonBar from "bmo-ui/app/components/SkeletonBar.vue";
