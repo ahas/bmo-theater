@@ -330,6 +330,9 @@ async fn a_video_is_filed_by_upload_and_by_path() {
   assert_eq!((status, refused["code"].as_str()), (403, Some("forbidden")));
   let headers = [("Owner-Key", "2")];
   // The service's credential files a path only inside the acting account's own ground.
+  let (home, outbox, others) = (scratch(), scratch(), scratch());
+  service.directory.ground("2", vec![home.clone()]);
+  service.directory.ground("3", vec![others.clone()]);
   let (status, refused) = service
     .ask(
       Method::POST,
@@ -344,18 +347,26 @@ async fn a_video_is_filed_by_upload_and_by_path() {
     (403, Some("forbidden")),
     "outside its ground: {refused}"
   );
-  service.directory.ground("2", vec![folder.clone()]);
+  let said = refused["error"].as_str().unwrap_or_default();
+  assert!(said.contains(&*home.to_string_lossy()), "{refused}");
+  assert!(!said.contains(&*others.to_string_lossy()), "{refused}");
+  let sent = outbox.join("sent.mp4");
+  std::fs::copy(&video, &sent).unwrap();
+  service.directory.ground("2", vec![home.clone(), outbox.clone()]);
   let (status, by_path) = service
     .ask(
       Method::POST,
       &format!("/titles/{title}/episodes"),
       Some(crate::support::TOKEN),
       &headers,
-      Some(json!({ "path": video.to_string_lossy(), "name": "Made" })),
+      Some(json!({ "path": sent.to_string_lossy(), "name": "Made" })),
     )
     .await;
   assert_eq!(status, 201, "{by_path}");
-  assert!(video.exists(), "a file filed by path is copied, not moved");
+  assert!(sent.exists(), "a file filed by path is copied, not moved");
+  for made in [home, outbox, others] {
+    let _ = std::fs::remove_dir_all(made);
+  }
   let text = folder.join("notes.txt");
   std::fs::write(&text, "words").unwrap();
   let (status, refused) = service
