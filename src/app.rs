@@ -8,10 +8,10 @@ use bmo_console_face::ConsoleFace;
 use serde::Serialize;
 use sqlx::PgPool;
 
-use crate::agency::Agency;
 use crate::caller::{Caller, Standing};
 use crate::error::ApiError;
 use crate::events::Events;
+use crate::receiver::Receiver;
 use crate::relations::{self, AccountService, EDITOR, OWNER, Relations, Tuple, VIEWER};
 use crate::settings::Settings;
 use crate::wire::Realm;
@@ -26,17 +26,17 @@ pub struct App {
   /// The account service's relation store, the one place who reads and changes a member is answered
   /// (`docs/api.md`, 「Calls the theater makes」).
   pub relations: Relations,
-  /// The agency, asked for a person's own ground.
-  pub agency: Agency,
+  /// The receiver, asked for a person's own ground.
+  pub receiver: Receiver,
 }
 
 impl App {
   pub fn new(settings: Settings, pool: PgPool, face: Option<ConsoleFace>) -> Result<Arc<Self>, String> {
     let data_root = settings.data_root()?;
     let relations = Relations::new(AccountService::read(&data_root)?)?.keyed(data_root.clone());
-    let agency = Agency::new(&settings.agency, &data_root)?;
+    let receiver = Receiver::new(&settings.receiver, &data_root)?;
     Ok(Arc::new(Self {
-      agency,
+      receiver,
       settings,
       pool,
       events: Events::new(),
@@ -201,20 +201,12 @@ impl App {
     self.write_marked(&link.object, &[]).await
   }
 
-  /// Whether `folder` stands inside the own ground of `account`, as the agency answers it: the account's home
-  /// and the work folder of every agent it owns. An account with no trace stands on no ground.
-  pub async fn within_ground(&self, account: &str, folder: &Path) -> Result<bool, ApiError> {
+  /// The own ground of `account`, as the receiver answers it. An account with no trace stands on no ground.
+  pub async fn ground(&self, account: &str) -> Result<Vec<PathBuf>, ApiError> {
     if relations::user(account).is_none() {
-      return Ok(false);
+      return Ok(Vec::new());
     }
-    let folder = std::fs::canonicalize(folder).unwrap_or_else(|_| folder.to_path_buf());
-    let ground = self.agency.ground(account.trim()).await?;
-    Ok(
-      ground
-        .iter()
-        .filter_map(|own| std::fs::canonicalize(own).ok())
-        .any(|own| folder.starts_with(own)),
-    )
+    self.receiver.ground(account.trim()).await
   }
 
   /// The file root.
@@ -284,6 +276,30 @@ impl App {
   /// One event published for one account alone.
   pub fn publish_for(&self, kind: &str, data: impl Serialize, account: &str) {
     self.events.publish(kind, data, Some(account.to_owned()), None);
+  }
+}
+
+/// Whether `folder` stands inside one of the folders of `ground`.
+pub fn within(ground: &[PathBuf], folder: &Path) -> bool {
+  let folder = std::fs::canonicalize(folder).unwrap_or_else(|_| folder.to_path_buf());
+  ground
+    .iter()
+    .filter_map(|own| std::fs::canonicalize(own).ok())
+    .any(|own| folder.starts_with(own))
+}
+
+/// What a refusal says of the ground: the folders of it that stand, the first few by name.
+pub fn may_stand_in(ground: &[PathBuf]) -> String {
+  const NAMED: usize = 5;
+  let standing: Vec<String> =
+    ground.iter().filter(|own| own.is_dir()).map(|own| own.display().to_string()).collect();
+  if standing.is_empty() {
+    return "No folder of that ground stands yet.".to_owned();
+  }
+  let named = standing[..standing.len().min(NAMED)].join(", ");
+  match standing.len().saturating_sub(NAMED) {
+    0 => format!("It may stand in: {named}."),
+    more => format!("It may stand in: {named} and {more} more."),
   }
 }
 

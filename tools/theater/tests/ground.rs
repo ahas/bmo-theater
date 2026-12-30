@@ -213,8 +213,10 @@ fn a_file_of_somebody_else_is_refused_without_saying_whether_it_stands() {
     format!("{}/../../owner/secret.mp4", scratch.own.display()),
   ];
 
+  let beyond = format!("{OUTSIDE}. It may stand in: {}.", scratch.own.display());
+
   for path in named {
-    assert_eq!(ground.handed(&path).expect_err("nothing beyond the ground is filed"), OUTSIDE, "{path}");
+    assert_eq!(ground.handed(&path).expect_err("nothing beyond the ground is filed"), beyond, "{path}");
   }
 
   assert_eq!(std::fs::read(scratch.private()).unwrap(), PRIVATE.as_bytes(), "nothing of it was read");
@@ -257,10 +259,9 @@ fn the_answer_says_whom_the_call_reaches() {
   let own = Ground::standing(&scratch.answer(), AGENT).expect("a turn's folders are its own");
 
   assert_eq!(word(&scratch.mine()), own.handed(&word(&scratch.own.join("clip.mp4"))).unwrap());
-  assert_eq!(
-    own.handed(&word(&scratch.private())).expect_err("the owner's file is beyond them"),
-    OUTSIDE
-  );
+  let beyond = own.handed(&word(&scratch.private())).expect_err("the owner's file is beyond them");
+
+  assert!(beyond.starts_with(OUTSIDE), "{beyond}");
 
   let empty = Ground::standing(&json!({ "account": ACCOUNT, "folders": [] }), AGENT)
     .expect_err("no folder is no ground");
@@ -340,7 +341,7 @@ async fn a_filing_of_a_file_of_somebody_else_is_refused_before_the_service_is_as
   )
   .await;
 
-  assert_eq!(refused.text(), OUTSIDE, "{}", refused.text());
+  assert!(refused.text().starts_with(OUTSIDE), "{}", refused.text());
   assert!(asked_of(&calls).is_empty(), "nothing was filed for a refusal");
   assert_eq!(std::fs::read(scratch.private()).unwrap(), PRIVATE.as_bytes(), "nothing of it was read");
 }

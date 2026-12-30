@@ -58,7 +58,8 @@ belong to. A grant is the one way past the realm: the account it names watches t
 nothing else of the realm by it (「Grants」).
 
 A library is registered by any account, in either realm, from a folder inside that account's own ground: its
-home and the work folder of every agent it owns, as the agency answers it. The titles a scan makes stand in
+home, the work folder of every agent it owns and the folders of the rooms it stands in, as the receiver answers
+it. The titles a scan makes stand in
 the library's realm and belong to the account that registered it.
 
 ## Who reads and changes
@@ -353,7 +354,7 @@ title or into a playlist and never deletes anything; a delete is its own call, a
 neither moved nor deleted on its own. Each call acts for the account the receiver answers for the turn, and
 the account service's relations decide what it may read, change or delete. A file it names by path is opened
 only inside that account's own ground, by the tool beneath the receiver's folders and again by the service
-against the agency's answer.
+against the receiver's answer.
 
 ## Out of scope
 

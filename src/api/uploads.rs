@@ -11,7 +11,7 @@ use rand::Rng;
 use tokio::io::AsyncWriteExt;
 
 use super::Answer;
-use crate::app::App;
+use crate::app::{App, may_stand_in, within};
 use crate::error::ApiError;
 
 /// A file in the uploads folder, removed when it goes where it still stands there.
@@ -115,11 +115,13 @@ pub async fn receive(app: &App, request: Request) -> Answer<Handed> {
 }
 
 /// A file on the service's own host, read for the account a call acts for: only one inside that account's own
-/// ground, as the agency answers it, and asked before the file is looked at, so nothing outside it is told.
+/// ground, as the receiver answers it, and asked before the file is looked at, so nothing outside it is told.
 pub async fn grounded_file(app: &App, account: &str, path: &str) -> Answer<PathBuf> {
-  if !Path::new(path).is_absolute() || !app.within_ground(account, Path::new(path)).await? {
+  let ground = app.ground(account).await?;
+  if !Path::new(path).is_absolute() || !within(&ground, Path::new(path)) {
     return Err(ApiError::forbidden(format!(
-      "{path} stands outside the account's own ground: its home and the work folders of its agents."
+      "{path} stands outside the account's own ground. {}",
+      may_stand_in(&ground)
     )));
   }
   local_file(path).await

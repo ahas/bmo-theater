@@ -3837,7 +3837,7 @@
             "description": "`access-unchecked`: a standing the account service answers could not be read, so nothing is allowed on it"
           }
         },
-        "summary": "Register a folder of the caller's own ground, as the agency answers it, as a library; its first scan starts.",
+        "summary": "Register a folder of the caller's own ground, as the receiver answers it, as a library; its first scan starts.",
         "tags": [
           "libraries"
         ],

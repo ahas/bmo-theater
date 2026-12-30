@@ -31,8 +31,8 @@ Notes:
   link, not the file.
 - A filed video or subtitle is read from a folder that is yours: your home, your own work folder, or a room you
   stand in. The receiver answers which folders those are for the turn the call runs in; no hand of the tool's own
-  reaches beyond them. Name a file anywhere else and the call is refused `path-outside`, which says nothing about
-  the file itself; `ground-unknown` means the receiver answered no account or no folder of yours — the call ran
+  reaches beyond them. Name a file anywhere else and the call is refused `path-outside`, which names the folders
+  that are yours and says nothing about the file itself; `ground-unknown` means the receiver answered no account or no folder of yours — the call ran
   outside a turn, or no unit could answer — so nothing was asked.
 - `theater_work_rename` changes the name in place; nothing is filed again.
 - `theater_work_move` deletes nothing: the file, subtitles, positions and playlists stay. Only filed and burned
@@ -63,7 +63,7 @@ parentheses.
 | `<name> is required`, `titleId or ... names ...`, `exactly one of titleId or playlistId` | Pass the arguments the text names. |
 | `No work ... stands at place ...` / `Playlist ... does not hold work ...` | Show the playlist's `episodeIds` and pass the right `at` or `episodeId`. |
 | `not-a-file` | Pass an absolute path of a file that exists on this host. |
-| `path-outside: the path is not one of the caller's own` | The file stands outside the folders that are yours; move it into your own folder, or have its owner file it. |
+| `path-outside: the path is not one of the caller's own. It may stand in: ...` | The file stands outside the folders that are yours; file it from one of those named, or have its owner file it. |
 | `ground-unknown: ...` | No unit answered whom the call acts for or which folders are yours; run the call inside a turn, with the receiver named in its environment or under the data root. |
 | `not-a-video` | The file is no video; check the file. |
 | `unknown-format` / `no-cues` | Use an `srt`, `ass`, `smi` or `vtt` file with cues. |

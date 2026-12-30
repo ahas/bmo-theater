@@ -12,7 +12,7 @@ use sqlx::{Postgres, QueryBuilder, Row};
 use super::{
   Answer, Shared, body, created, id_of, no_content, one_line, page_size, paged, query, visible_page,
 };
-use crate::app::App;
+use crate::app::{App, may_stand_in, within};
 use crate::caller::caller;
 use crate::error::ApiError;
 use crate::scan::{self, root_name, walk};
@@ -62,9 +62,11 @@ async fn folder_of(app: &App, account: &str, path: &str) -> Answer<std::path::Pa
   if folder.starts_with(&root) || root.starts_with(&folder) {
     return Err(refused("holds or stands inside the theater's file root"));
   }
-  if !app.within_ground(account, &folder).await? {
+  let ground = app.ground(account).await?;
+  if !within(&ground, &folder) {
     return Err(ApiError::forbidden(format!(
-      "{path} stands outside the account's own ground: its home and the work folders of its agents."
+      "{path} stands outside the account's own ground. {}",
+      may_stand_in(&ground)
     )));
   }
   Ok(folder)
@@ -180,11 +182,16 @@ pub async fn scan(State(app): Shared, headers: HeaderMap, Path(id): Path<String>
   let (library, standing) = app.read(&caller, store::library(&app.pool, id).await?, "library").await?;
   app.may_change(&caller, &standing, "library").await?;
   // A scan reads the folder again, so it reads only a folder that still stands in the library's owner's ground.
-  if !app.within_ground(standing.holder(), FilePath::new(&library.path)).await? {
-    return Err(ApiError::forbidden(format!(
-      "{} stands outside its owner's own ground: its home and the work folders of its agents.",
-      library.path
-    )));
+  let ground = app.ground(standing.holder()).await?;
+  if !within(&ground, FilePath::new(&library.path)) {
+    // The folders are the owner's, so another editor is not told them.
+    let told = if caller.account()? == standing.holder() {
+      may_stand_in(&ground)
+    } else {
+      String::new()
+    };
+    let refused = format!("{} stands outside its owner's own ground. {told}", library.path);
+    return Err(ApiError::forbidden(refused.trim_end().to_owned()));
   }
   let (scan, fresh) = scan::start(&app, id).await?;
   Ok(if fresh { created(scan) } else { Json(scan).into_response() })

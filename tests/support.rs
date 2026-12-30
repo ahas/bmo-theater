@@ -1,6 +1,6 @@
 //! What the tests share: a database of each test's own on the test server, the service started over it in this
 //! process with a file root of its own, calls of its routes, rows seeded straight into its tables, stand-ins of
-//! the account service (the relations the service writes and checks) and of the agency (a person's own ground),
+//! the account service (the relations the service writes and checks) and of the receiver (a person's own ground),
 //! and videos made with ffmpeg where it is installed.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -32,7 +32,7 @@ pub const MEMBER_A: &str = "2";
 pub const MEMBER_B: &str = "3";
 /// The company both members stand in.
 pub const COMPANY: i64 = 1;
-/// The bearer the account service's and the agency's stand-ins take.
+/// The bearer the account service's and the receiver's stand-ins take.
 const STAND_IN_TOKEN: &str = "stand-in-token";
 
 static COUNT: AtomicU64 = AtomicU64::new(0);
@@ -233,7 +233,7 @@ fn designed(subject: &str, relation: &str, object: &str) -> bool {
 /// One relation the stand-in holds: subject, relation, object.
 pub type Held = (String, String, String);
 
-/// The account service and the agency as the service reaches them, standing in this process: the relations the
+/// The account service and the receiver as the service reaches them, standing in this process: the relations the
 /// service writes, the web unit's unions over them (`editor` is held by an editor or the owner, `viewer` by
 /// those or a viewer, each by a unit's relation for the people of that unit too, and every relation by a
 /// superuser), the company each account stands in, and each account's own ground.
@@ -249,9 +249,9 @@ pub struct Directory {
   absent: Arc<Mutex<BTreeSet<String>>>,
   /// Whether the account service answers 503 to every call, as one that is down.
   down: Arc<AtomicBool>,
-  /// Whether the agency answers 503, as one that is down.
-  agency_down: Arc<AtomicBool>,
-  /// Whether the checks and the agency answer 200 with a body that is no JSON.
+  /// Whether the receiver answers 503, as one that is down.
+  receiver_down: Arc<AtomicBool>,
+  /// Whether the checks and the receiver answer 200 with a body that is no JSON.
   garbled: Arc<AtomicBool>,
 }
 
@@ -322,7 +322,7 @@ impl Directory {
     self.superusers.lock().unwrap().insert(account.to_owned());
   }
 
-  /// The folders the agency answers as the account's own ground.
+  /// The folders the receiver answers as the account's own ground.
   pub fn ground(&self, account: &str, folders: Vec<PathBuf>) {
     self.grounds.lock().unwrap().insert(account.to_owned(), folders);
   }
@@ -332,12 +332,12 @@ impl Directory {
     self.absent.lock().unwrap().insert(format!("user:{account}"));
   }
 
-  /// The agency down, or answering again.
-  pub fn set_agency_down(&self, down: bool) {
-    self.agency_down.store(down, Ordering::SeqCst);
+  /// The receiver down, or answering again.
+  pub fn set_receiver_down(&self, down: bool) {
+    self.receiver_down.store(down, Ordering::SeqCst);
   }
 
-  /// The checks and the agency answering a body that reads as no JSON, or answering well again.
+  /// The checks and the receiver answering a body that reads as no JSON, or answering well again.
   pub fn set_garbled(&self, garbled: bool) {
     self.garbled.store(garbled, Ordering::SeqCst);
   }
@@ -447,7 +447,7 @@ impl Directory {
       }
     }
     async fn ground(State(directory): State<Directory>, Route(account): Route<String>) -> Response {
-      if directory.agency_down.load(Ordering::SeqCst) {
+      if directory.receiver_down.load(Ordering::SeqCst) {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
       }
       if directory.garbled.load(Ordering::SeqCst) {
@@ -488,7 +488,7 @@ impl Directory {
       .route("/relations/checks", post(checks))
       .route("/relations", put(write).delete(remove))
       .route("/users/{account}/unit", get(unit))
-      .route("/person-ground/{account}", get(ground))
+      .route("/accounts/{account}/ground", get(ground))
       .with_state(self.clone());
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = format!("http://{}", listener.local_addr().unwrap());
@@ -502,7 +502,7 @@ pub struct Service {
   pub address: String,
   pub folder: PathBuf,
   pub pool: PgPool,
-  /// The account service and agency it reaches.
+  /// The account service and receiver it reaches.
   pub directory: Directory,
   database: String,
   settings: Settings,
@@ -549,8 +549,8 @@ impl Service {
       let layer = serde_json::json!({ "layer": release_layer() });
       std::fs::write(dist.join("layer.json"), layer.to_string()).unwrap();
     }
-    // The account service is named in the web unit's env file under the test's own data root, the agency in the
-    // theater's own, as a live install names them; both stand in this process.
+    // The account service is named in the web unit's env file under the test's own data root, the receiver in its
+    // own, as a live install names them; both stand in this process.
     // Both members stand in one company, so the organization's members are each one's to read.
     let directory = Directory::default();
     directory.place(MEMBER_A, COMPANY);
@@ -563,8 +563,8 @@ impl Service {
     )
     .unwrap();
     std::fs::write(
-      folder.join("env/theater-agency.env"),
-      format!("AGENCY_ADDRESS={reached}\nAGENCY_TOKEN={STAND_IN_TOKEN}\n"),
+      folder.join("env/receiver.env"),
+      format!("RECEIVER_ADDRESS={reached}\nRECEIVER_TOKEN={STAND_IN_TOKEN}\n"),
     )
     .unwrap();
     let mut settings = Settings::read(&folder, Some(Default::default())).unwrap();

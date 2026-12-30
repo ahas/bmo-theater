@@ -98,7 +98,7 @@ async fn received(
     }
     Handed::Json(bytes) => {
       // A path is filed by the service's credential or a unit's key holding the filing alone, and only one inside the acting account's own
-      // ground, as the agency answers it (`docs/api.md`, 「The tool」), and a console call files by bytes.
+      // ground, as the receiver answers it (`docs/api.md`, 「The tool」), and a console call files by bytes.
       if !files_by_path(app, headers, caller).await? {
         return Err(ApiError::forbidden(
           "Only the service's credential, or a unit's key holding the filing, files a video by its path.",

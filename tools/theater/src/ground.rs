@@ -28,8 +28,8 @@ const RECEIVER_FILE: &str = "env/receiver.env";
 const RECEIVER_ADDRESS: &str = "RECEIVER_ADDRESS";
 const RECEIVER_TOKEN: &str = "RECEIVER_TOKEN";
 
-/// The one sentence answering every path the caller's ground does not reach. It says nothing of the file, so a
-/// file that stands and one that does not are answered alike, and so is a path led out of the caller's own
+/// How every path the caller's ground does not reach is answered, before the folders it does reach. It says
+/// nothing of the file, so a file that stands and one that does not are answered alike, and so is a path led out of the caller's own
 /// folder by a link.
 pub const OUTSIDE: &str = "path-outside: the path is not one of the caller's own";
 
@@ -142,19 +142,48 @@ impl Ground {
     let folders = &self.folders;
     let named = absolute(path);
     let said = format!("the file {path} could not be read");
-    let opened = self.opening.open_read(&named).map_err(|why| refusing(&why, &said))?;
+    let opened = self.opening.open_read(&named).map_err(|why| self.refusing(&why, &said))?;
 
-    if !opened.metadata().map_err(|why| refusing(&why, &said))?.is_file() {
+    if !opened.metadata().map_err(|why| self.refusing(&why, &said))?.is_file() {
       return Err(format!("{said}: a folder is no file to file"));
     }
 
-    let stands = std::fs::canonicalize(&named).map_err(|why| refusing(&why, &said))?;
+    let stands = std::fs::canonicalize(&named).map_err(|why| self.refusing(&why, &said))?;
 
     if !under(folders, &stands) {
-      return Err(OUTSIDE.to_owned());
+      return Err(self.outside());
     }
 
     Ok(stands.to_string_lossy().into_owned())
+  }
+
+  /// The refusal of a path beyond the ground: the folders of it that stand, the first few by name.
+  fn outside(&self) -> String {
+    const NAMED: usize = 5;
+    let standing: Vec<String> = self
+      .folders
+      .iter()
+      .filter(|own| own.is_dir())
+      .map(|own| own.display().to_string())
+      .collect();
+    if standing.is_empty() {
+      return format!("{OUTSIDE}. No folder of the caller's stands yet.");
+    }
+    let named = standing[..standing.len().min(NAMED)].join(", ");
+    match standing.len().saturating_sub(NAMED) {
+      0 => format!("{OUTSIDE}. It may stand in: {named}."),
+      more => format!("{OUTSIDE}. It may stand in: {named} and {more} more."),
+    }
+  }
+
+  /// Why an opening failed: the refusal of a path beyond the ground where the caller's ground does not reach it,
+  /// and the machine's own reason where it reaches it and the file would not open.
+  fn refusing(&self, why: &std::io::Error, said: &str) -> String {
+    if why.kind() == std::io::ErrorKind::PermissionDenied {
+      return self.outside();
+    }
+
+    format!("{said}: {why}")
   }
 }
 
@@ -292,14 +321,4 @@ fn url_escape(name: &str) -> String {
 /// The refusal of a call whose ground cannot be read, with the reason.
 fn refused(why: String) -> String {
   format!("{UNKNOWN}: {why}")
-}
-
-/// Why an opening failed, in the one sentence that tells nothing of the file where the caller's ground does not
-/// reach it, and the machine's own reason where it reaches it and the file would not open.
-fn refusing(why: &std::io::Error, said: &str) -> String {
-  if why.kind() == std::io::ErrorKind::PermissionDenied {
-    return OUTSIDE.to_owned();
-  }
-
-  format!("{said}: {why}")
 }

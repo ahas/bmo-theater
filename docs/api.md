@@ -94,9 +94,9 @@ scan, or null), `scanning` (whether a scan runs), `titleCount`, `episodeCount`. 
 the service can read, outside its file root; anything else is 422 `not-a-folder`. A realm already holding a
 library at the same path is 409 `conflict`. `name` is the library's own title's name (docs/design.md,
 「Libraries and scans」); where none is given, the show name most of its own folder's files share, else the
-folder's name. Any account registers one, in either realm, of a folder inside its own ground, as the agency
-answers it (「Calls the theater makes」): its home and the work folder of every agent it owns; a folder outside
-it is 403 `forbidden`. Changing, scanning and deleting a library is its editors'; a scan reads the folder only
+folder's name. Any account registers one, in either realm, of a folder inside its own ground, as the receiver
+answers it (「Calls the theater makes」): its home, the work folder of every agent it owns and the folders of the
+rooms it stands in; a folder outside it is 403 `forbidden`, naming the folders of that ground. Changing, scanning and deleting a library is its editors'; a scan reads the folder only
 while it still stands inside its owner's ground. A library's titles are owned as the library is.
 
 A scan is `id`, `libraryId`, `state` (`running`, `finished` or `failed`), `foundCount` (video files found),
@@ -146,7 +146,7 @@ The list's `order` is one of:
 - JSON `{path, name?, label?, season?, number?}`: `path` an absolute file the service can read on its own
   host, which it copies into the file root. The service token, or a unit's key holding `theater/filing:path`
   (「Callers」), files by path, for the account its `Owner-Key` names, and only a file inside that account's own
-  ground, as the agency answers it; a path beyond it, or a console call, is refused 403 `forbidden`.
+  ground, as the receiver answers it; a path beyond it, or a console call, is refused 403 `forbidden`.
 
 The episode takes the file's name, its media type by its extension and its size, is read with ffprobe and
 given a poster frame. `name` defaults to the file's name without its extension. A file whose extension is
@@ -468,7 +468,7 @@ receiver's; where no key stands the token alone is sent.
 - **A path a filing names is opened beneath those folders** by the base library's one opening, so nothing
   outward is followed and a link laid inside a folder leads nowhere out, and what the entry hands the service
   is the place that opened file stands at. A path beyond them is refused `path-outside: the path is not one of
-  the caller's own`, which says nothing of whether the file stands; an answer holding no folder refuses a
+  the caller's own` followed by the folders that are, which says nothing of whether the file stands; an answer holding no folder refuses a
   filing `ground-unknown`. No hand of the tool's own reaches further.
 - **The receiver is read from the call's own record first**, then the environment the host handed, then
   `env/receiver.env` under the data root (`RECEIVER_ADDRESS`, `RECEIVER_TOKEN`) — the order the data root itself
@@ -479,7 +479,7 @@ receiver's; where no key stands the token alone is sent.
 The theater calls two other units, each on the road bmo-app-transport gives a unit standing on this machine
 and with no clock bound; a call either does not answer is refused 502 `access-unchecked`. Each call goes under the
 theater's own key first (`env/identity/theater.token`): in `Caller-Key` beside the token at the account service,
-as the bearer at agency. A call refused with 401 or 403 is made once more under the token alone, which the
+as the bearer at the receiver. A call refused with 401 or 403 is made once more under the token alone, which the
 journal says once for each address; where no key stands the token alone is sent. The declaration of its relations
 (「Callers」) is made under the key alone.
 
@@ -489,9 +489,11 @@ journal says once for each address; where no key stands the token alone is sent.
   unit's key, `PUT` and `DELETE /relations` to write and take back an owner, a grant or a share link's relation,
   `PUT /relations/designed` to declare its own, `PUT /attachments` to state at each start what it offers to be
   linked (bmo-app-sdk's `docs/attach.md`), and `GET /users/{id}/unit` for the company an account stands in.
-- **The agency** (`[agency] address`, `[agency] token`, else `AGENCY_ADDRESS` and `AGENCY_TOKEN` of the data
-  root's `env/theater-agency.env`, which the theater's install writes): `GET /person-ground/{account}`, the folders
-  that are an account's own, which a library's folder and a file filed by path must stand inside.
+- **The receiver** (bmo-receiver), its address and token `[receiver] address` and `token`, else `RECEIVER_ADDRESS`
+  and `RECEIVER_TOKEN` of the data root's `env/receiver.env`, read at the start, which stops with the missing name
+  where either stands in neither: `GET /accounts/{account}/ground`, the folders that are an account's own, which a
+  library's folder and a file filed by path must stand inside. A refusal names the first five of them that stand
+  and counts the rest; a scan refused to another than the library's owner names none.
   An env file that stands and does not read stops the start naming the file; one that does not stand names nothing.
   An answer of a success whose body is no JSON is refused 502 `access-unchecked` like one that does not answer.
 
@@ -512,7 +514,7 @@ file and refuses a filed one (`not-a-video`).
 
 Beside the common codes of bmo-chat's `docs/conventions.md` (`bad-request`, `unauthorized`, `forbidden`,
 `no-route`, `not-found`, `conflict`, `gone`, `failed`), the theater answers `access-unchecked`, 502, where a
-standing the account service or a ground the agency answers could not be read, so nothing is allowed; and
+standing the account service or a ground the receiver answers could not be read, so nothing is allowed; and
 these, each answered 422:
 
 | Code | When |
@@ -562,4 +564,4 @@ the environment.
 | `files` | `root` | the file root (docs/design.md, 「The file root」); made where it does not stand |
 | `media` | `ffmpeg`, `ffprobe` | the commands run (「Calls the theater makes」) |
 | `share` | `address` | the address a link's `url` stands under, the console's share screen; empty, a link has no `url` and no share head |
-| `agency` | `address`, `token` | the agency's control address and token, asked for an account's own ground; empty, read from the data root's `env/theater-agency.env` |
+| `receiver` | `address`, `token` | the receiver's address and token, asked for an account's own ground; empty, read from the data root's `env/receiver.env` |

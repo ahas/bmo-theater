@@ -2,7 +2,6 @@
 //! subtitles, playlists, watch positions and share links, and the console face that shows them
 //! (`docs/design.md`, `docs/api.md`).
 
-pub mod agency;
 pub mod api;
 pub mod app;
 pub mod attach;
@@ -23,6 +22,7 @@ pub mod outgoing;
 pub mod owners;
 pub mod progress;
 pub mod range;
+pub mod receiver;
 pub mod relations;
 pub mod scan;
 pub mod settings;

@@ -24,7 +24,7 @@ pub struct Settings {
   pub files: Files,
   pub media: Media,
   pub share: Share,
-  pub agency: Agency,
+  pub receiver: Receiver,
 }
 
 /// The HTTP server.
@@ -72,12 +72,12 @@ pub struct Share {
   pub address: String,
 }
 
-/// The agency, asked for a person's own ground.
+/// The receiver, asked for a person's own ground.
 #[derive(Clone, Debug, Deserialize)]
-pub struct Agency {
-  /// Its control address.
+pub struct Receiver {
+  /// Its address.
   pub address: String,
-  /// Its control token.
+  /// Its token.
   pub token: String,
 }
 

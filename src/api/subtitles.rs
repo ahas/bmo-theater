@@ -68,7 +68,7 @@ pub async fn add(
     }
     Handed::Json(given) => {
       // A path is added by the service's credential or a unit's key holding the filing alone, and only one inside the acting account's own
-      // ground, as the agency answers it (`docs/api.md`, 「The tool」).
+      // ground, as the receiver answers it (`docs/api.md`, 「The tool」).
       if !files_by_path(&app, &headers, &caller).await? {
         return Err(ApiError::forbidden(
           "Only the service's credential, or a unit's key holding the filing, adds a subtitle by its path.",

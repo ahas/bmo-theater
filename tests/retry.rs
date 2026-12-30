@@ -1,5 +1,5 @@
 //! The theater's calls of other units under its own key (`docs/api.md`, 「Calls the theater makes」): the key beside
-//! the token at the account service and as the bearer at agency, each call refused with it made once more under the
+//! the token at the account service and as the bearer at the receiver, each call refused with it made once more under the
 //! token, and the token alone where the theater has no key.
 
 use std::sync::{Arc, Mutex};
@@ -9,7 +9,7 @@ use axum::extract::{Request, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Json, Response};
 use axum::routing::any;
-use bmo_theater::agency::Agency;
+use bmo_theater::receiver::Receiver;
 use bmo_theater::relations::{AccountService, Relations, Tuple, VIEWER};
 use bmo_theater::settings;
 use serde_json::json;
@@ -59,11 +59,11 @@ async fn every_call_goes_under_the_key_first_and_once_more_under_the_token_where
   })
   .unwrap()
   .keyed(folder.clone());
-  let named = settings::Agency {
+  let named = settings::Receiver {
     address,
-    token: "agency-token".into(),
+    token: "receiver-token".into(),
   };
-  let agency = Agency::new(&named, &folder).unwrap();
+  let receiver = Receiver::new(&named, &folder).unwrap();
   let tuple = Tuple {
     subject: "user:2".into(),
     relation: VIEWER,
@@ -73,21 +73,21 @@ async fn every_call_goes_under_the_key_first_and_once_more_under_the_token_where
   let sent = |bearer: &str, key: &str| (bearer.to_owned(), key.to_owned());
 
   accounts.check(&tuple).await.unwrap();
-  agency.ground("2").await.unwrap();
-  assert_eq!(taken(), [sent("web-token", ""), sent("agency-token", "")], "with no key");
+  receiver.ground("2").await.unwrap();
+  assert_eq!(taken(), [sent("web-token", ""), sent("receiver-token", "")], "with no key");
 
   keep_key(&folder, "theater", KEY);
   accounts.check(&tuple).await.unwrap();
   accounts.write(&tuple).await.unwrap();
-  agency.ground("2").await.unwrap();
+  receiver.ground("2").await.unwrap();
   assert_eq!(taken(), [sent("web-token", KEY), sent("web-token", KEY), sent(KEY, "")]);
 
   *stand.refuses_key.lock().unwrap() = true;
   accounts.check(&tuple).await.unwrap();
-  agency.ground("2").await.unwrap();
+  receiver.ground("2").await.unwrap();
   assert_eq!(
     taken(),
-    [sent("web-token", KEY), sent("web-token", ""), sent(KEY, ""), sent("agency-token", "")],
+    [sent("web-token", KEY), sent("web-token", ""), sent(KEY, ""), sent("receiver-token", "")],
     "refused"
   );
   let _ = std::fs::remove_dir_all(folder);

@@ -5,7 +5,7 @@
 use reqwest::Method;
 use serde_json::json;
 
-use bmo_theater::agency::Agency;
+use bmo_theater::receiver::Receiver;
 use bmo_theater::relations::AccountService;
 use bmo_theater::settings::Settings;
 
@@ -40,14 +40,14 @@ async fn a_member_route_is_refused_while_the_account_service_does_not_answer_or_
 }
 
 #[tokio::test]
-async fn a_folder_or_a_file_is_refused_while_the_agency_does_not_answer_or_answers_no_json() {
+async fn a_folder_or_a_file_is_refused_while_the_receiver_does_not_answer_or_answers_no_json() {
   let service = Service::start().await;
   let home = scratch();
   let file = home.join("filed.mp4");
   std::fs::write(&file, b"not read").unwrap();
   service.directory.ground(MEMBER_A, vec![home.clone()]);
   let title = service.seed_title("mine", MEMBER_A, "Own").await;
-  service.directory.set_agency_down(true);
+  service.directory.set_receiver_down(true);
   let (status, refused) = service
     .member(
       MEMBER_A,
@@ -67,7 +67,7 @@ async fn a_folder_or_a_file_is_refused_while_the_agency_does_not_answer_or_answe
     )
     .await;
   assert_eq!((status, refused["code"].as_str()), (502, Some("access-unchecked")), "{refused}");
-  service.directory.set_agency_down(false);
+  service.directory.set_receiver_down(false);
   service.directory.set_garbled(true);
   let (status, refused) = service
     .member(
@@ -90,7 +90,13 @@ async fn a_library_stands_only_inside_its_creators_own_ground() {
   let inside = home.join("videos");
   std::fs::create_dir_all(&inside).unwrap();
   let outside = scratch();
-  service.directory.ground(MEMBER_A, vec![home.clone()]);
+  let rooms: Vec<_> = (1..=6).map(|room| home.join(format!("room-{room}"))).collect();
+  for room in &rooms {
+    std::fs::create_dir_all(room).unwrap();
+  }
+  let mut ground = vec![home.join("not-made"), home.clone()];
+  ground.extend(rooms.clone());
+  service.directory.ground(MEMBER_A, ground);
 
   let (status, refused) = service
     .member(
@@ -101,6 +107,12 @@ async fn a_library_stands_only_inside_its_creators_own_ground() {
     )
     .await;
   assert_eq!((status, refused["code"].as_str()), (403, Some("forbidden")), "{refused}");
+  let said = refused["error"].as_str().unwrap_or_default();
+  assert!(
+    said.contains(&*home.to_string_lossy()) && said.contains("room-4 and 2 more"),
+    "{refused}"
+  );
+  assert!(!said.contains("room-5") && !said.contains("not-made"), "{refused}");
   let (status, refused) = service
     .member(
       MEMBER_B,
@@ -113,6 +125,10 @@ async fn a_library_stands_only_inside_its_creators_own_ground() {
     (status, refused["code"].as_str()),
     (403, Some("forbidden")),
     "another's ground: {refused}"
+  );
+  assert!(
+    !refused.to_string().contains("room-"),
+    "no folder of another account is named: {refused}"
   );
 
   let (status, made) = service
@@ -134,6 +150,18 @@ async fn a_library_stands_only_inside_its_creators_own_ground() {
   service.directory.grant(&format!("user:{MEMBER_B}"), "viewer", &object);
   let (status, _) = service.member(MEMBER_B, Method::PATCH, &path, Some(json!({ "name": "Taken" }))).await;
   assert_eq!(status, 403, "a viewer changes nothing");
+  service.directory.grant(&format!("user:{MEMBER_B}"), "editor", &object);
+  service.directory.ground(MEMBER_A, vec![outside.clone()]);
+  let scan = format!("{path}/scans");
+  let (status, refused) = service.member(MEMBER_B, Method::POST, &scan, None).await;
+  assert_eq!(status, 403, "{refused}");
+  assert!(
+    !refused.to_string().contains(&*outside.to_string_lossy()),
+    "not the owner's folders: {refused}"
+  );
+  let (status, refused) = service.member(MEMBER_A, Method::POST, &scan, None).await;
+  assert_eq!(status, 403, "{refused}");
+  assert!(refused.to_string().contains(&*outside.to_string_lossy()), "{refused}");
   let (status, _) = service.member(MEMBER_A, Method::DELETE, &path, None).await;
   assert_eq!(status, 204);
   service.stop().await;
@@ -294,10 +322,26 @@ fn an_env_file_that_stands_and_does_not_read_stops_the_start_naming_the_file() {
   std::fs::write(root.join("env/web.env"), "WEB_ADDRESS=http://x\n(not a line\n").unwrap();
   let refused = AccountService::read(&root).unwrap_err();
   assert!(refused.contains("env/web.env") && refused.contains("could not be read"), "{refused}");
-  std::fs::write(root.join("env/theater-agency.env"), "(not a line\n").unwrap();
+  std::fs::write(root.join("env/receiver.env"), "(not a line\n").unwrap();
   let named = Settings::read(&root, Some(Default::default())).unwrap();
-  let refused = Agency::new(&named.agency, &root).unwrap_err();
-  assert!(refused.contains("env/theater-agency.env"), "{refused}");
+  let refused = Receiver::new(&named.receiver, &root).unwrap_err();
+  assert!(refused.contains("env/receiver.env"), "{refused}");
+  let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn a_receiver_named_nowhere_stops_the_start_naming_what_is_missing() {
+  let root = scratch();
+  std::fs::create_dir_all(root.join("env")).unwrap();
+  let named = Settings::read(&root, Some(Default::default())).unwrap();
+  let refused = Receiver::new(&named.receiver, &root).unwrap_err();
+  assert!(
+    refused.contains("RECEIVER_ADDRESS") && refused.contains("env/receiver.env"),
+    "{refused}"
+  );
+  std::fs::write(root.join("env/receiver.env"), "RECEIVER_ADDRESS=http://127.0.0.1:1\n").unwrap();
+  let refused = Receiver::new(&named.receiver, &root).unwrap_err();
+  assert!(refused.contains("RECEIVER_TOKEN"), "{refused}");
   let _ = std::fs::remove_dir_all(root);
 }
 

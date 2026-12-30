@@ -318,7 +318,7 @@ fn routes(g: &mut SchemaGenerator) -> Vec<Route> {
       "/libraries",
       "createLibrary",
       "libraries",
-      "Register a folder of the caller's own ground, as the agency answers it, as a library; its first scan \
+      "Register a folder of the caller's own ground, as the receiver answers it, as a library; its first scan \
        starts.",
       vec![],
       content::<NewLibrary>(g),
