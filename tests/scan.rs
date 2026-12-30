@@ -364,10 +364,7 @@ async fn a_video_is_filed_by_upload_and_by_path() {
     .await;
   assert_eq!(status, 201, "{by_path}");
   assert!(sent.exists(), "a file filed by path is copied, not moved");
-  for made in [home, outbox, others] {
-    let _ = std::fs::remove_dir_all(made);
-  }
-  let text = folder.join("notes.txt");
+  let text = outbox.join("notes.txt");
   std::fs::write(&text, "words").unwrap();
   let (status, refused) = service
     .ask(
@@ -379,6 +376,9 @@ async fn a_video_is_filed_by_upload_and_by_path() {
     )
     .await;
   assert_eq!((status, refused["code"].as_str()), (422, Some("not-a-video")));
+  for made in [home, outbox, others] {
+    let _ = std::fs::remove_dir_all(made);
+  }
 
   let (status, _) = service.member("2", Method::DELETE, &format!("/episodes/{id}"), None).await;
   assert_eq!(status, 204);
