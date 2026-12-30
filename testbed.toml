@@ -7,6 +7,8 @@ name = "bmo-theater"
 # The Cargo workspace's crates, and the console bundle under client/, whose check script installs its locked
 # packages, typechecks it and runs its tests.
 languages = ["cargo", "bun"]
+# The tests that read a video's tracks and subtitles run ffmpeg and ffprobe.
+programs = ["ffmpeg", "ffprobe"]
 
 # The console bundle under client/ is a project of its own: its manifest and lockfile stand in its own folder,
 # outside any package workspace.
