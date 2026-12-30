@@ -350,6 +350,18 @@ async fn a_video_is_filed_by_upload_and_by_path() {
   let said = refused["error"].as_str().unwrap_or_default();
   assert!(said.contains(&*home.to_string_lossy()), "{refused}");
   assert!(!said.contains(&*others.to_string_lossy()), "{refused}");
+  // A missing file reached by climbing out of the ground is answered as a standing one is.
+  let climbed = home.join("..").join(others.file_name().unwrap()).join("absent.mp4");
+  let (status, refused) = service
+    .ask(
+      Method::POST,
+      &format!("/titles/{title}/episodes"),
+      Some(crate::support::TOKEN),
+      &headers,
+      Some(json!({ "path": climbed.to_string_lossy() })),
+    )
+    .await;
+  assert_eq!((status, refused["code"].as_str()), (403, Some("forbidden")), "{refused}");
   let sent = outbox.join("sent.mp4");
   std::fs::copy(&video, &sent).unwrap();
   service.directory.ground("2", vec![home.clone(), outbox.clone()]);

@@ -1,7 +1,7 @@
 //! The service as it runs: its settings, its database, its file root, the events it publishes and the console
 //! face it serves.
 
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
 use bmo_console_face::ConsoleFace;
@@ -279,13 +279,25 @@ impl App {
   }
 }
 
-/// Whether `folder` stands inside one of the folders of `ground`.
-pub fn within(ground: &[PathBuf], folder: &Path) -> bool {
-  let folder = std::fs::canonicalize(folder).unwrap_or_else(|_| folder.to_path_buf());
-  ground
-    .iter()
-    .filter_map(|own| std::fs::canonicalize(own).ok())
-    .any(|own| folder.starts_with(own))
+/// Whether `path` stands, or would stand, inside one of the folders of `ground`.
+pub fn within(ground: &[PathBuf], path: &Path) -> bool {
+  stands_at(path).is_some_and(|stands| {
+    ground
+      .iter()
+      .filter_map(|own| std::fs::canonicalize(own).ok())
+      .any(|own| stands.starts_with(own))
+  })
+}
+
+/// Where `path` stands, its missing end kept as written. None where that end climbs or starts at a link, so a
+/// missing file never passes where a standing one is refused.
+fn stands_at(path: &Path) -> Option<PathBuf> {
+  let (held, resolved) =
+    path.ancestors().find_map(|held| Some((held, std::fs::canonicalize(held).ok()?)))?;
+  let rest = path.strip_prefix(held).ok()?;
+  let linked = rest.components().next().is_some_and(|first| held.join(first).is_symlink());
+  let climbs = rest.components().any(|part| part == Component::ParentDir);
+  (!linked && !climbs).then(|| resolved.join(rest))
 }
 
 /// What a refusal says of the ground: the folders of it that stand, the first few by name.
